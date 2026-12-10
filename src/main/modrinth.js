@@ -6,7 +6,7 @@ const extract = require("extract-zip");
 const MODRINTH_API = "https://api.modrinth.com/v2";
 const UA = "killywilliy/femboy-client/0.1.0 (local launcher)";
 
-async function searchProjects({ query = "", loader = "", version = "", projectType = "mod", limit = 24, offset = 0 }) {
+async function searchProjects({ query = "", loader = "", version = "", projectType = "mod", limit = 24, offset = 0, index = "" }) {
   const facets = [[`project_type:${projectType}`]];
   if (loader) facets.push([`categories:${loader}`]);
   if (version) facets.push([`versions:${version}`]);
@@ -17,6 +17,7 @@ async function searchProjects({ query = "", loader = "", version = "", projectTy
     offset: Math.max(0, Number(offset) || 0),
     facets: JSON.stringify(facets)
   };
+  if (index) params.index = index;
 
   const res = await axios.get(`${MODRINTH_API}/search`, {
     params,
@@ -225,3 +226,4 @@ function copyDir(src, dest) {
 }
 
 module.exports = { searchMods, searchModpacks, getProjectVersions, downloadMod, installModpack };
+

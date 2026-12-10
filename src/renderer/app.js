@@ -81,6 +81,11 @@
   function switchTab(tab) {
     $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${tab}`));
+    if (tab === "mods" && !state.modsLoaded) {
+      state.modsLoaded = true;
+      searchMods();
+      searchPacks();
+    }
   }
 
   function getSelectedProfile() {
@@ -434,9 +439,9 @@
     const loader = $("mods-loader").value;
     const version = $("mods-version").value.trim();
     const results = $("mods-results");
-    results.innerHTML = `<div class="muted">Searching Modrinth...</div>`;
+    results.innerHTML = `<div class="muted">Loading mods...</div>`;
     try {
-      const data = await api.mods.search({ query, loader, version, limit: 24 });
+      const data = await api.mods.search({ query, loader, version, limit: 24, index: query ? "relevance" : "downloads" });
       const hits = data?.hits || [];
       if (!hits.length) {
         const hasFilters = loader || version;
@@ -511,9 +516,9 @@
     const loader = $("packs-loader").value;
     const version = $("packs-version").value.trim();
     const results = $("packs-results");
-    results.innerHTML = `<div class="muted">Searching modpacks...</div>`;
+    results.innerHTML = `<div class="muted">Loading modpacks...</div>`;
     try {
-      const data = await api.mods.searchPacks({ query, loader, version, limit: 24 });
+      const data = await api.mods.searchPacks({ query, loader, version, limit: 24, index: query ? "relevance" : "downloads" });
       const hits = data?.hits || [];
       if (!hits.length) {
         const hasFilters = loader || version;
@@ -665,10 +670,12 @@
 
     $("btn-mods-search").addEventListener("click", searchMods);
     $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(); });
-    $("mods-loader").addEventListener("change", () => populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value));
+    $("mods-loader").addEventListener("change", () => { populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value); searchMods(); });
+    $("mods-version").addEventListener("change", () => searchMods());
     $("btn-packs-search").addEventListener("click", searchPacks);
     $("packs-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPacks(); });
-    $("packs-loader").addEventListener("change", () => populateSearchVersionSelect("packs-version", $("packs-loader").value, $("packs-version").value));
+    $("packs-loader").addEventListener("change", () => { populateSearchVersionSelect("packs-version", $("packs-loader").value, $("packs-version").value); searchPacks(); });
+    $("packs-version").addEventListener("change", () => searchPacks());
 
     api?.launch.onStatus((msg) => { setStatus(msg); log(msg); });
     api?.launch.onProgress((p) => {
@@ -701,8 +708,8 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.4 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.4";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.5 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.5";
     });
   }
 
@@ -737,6 +744,8 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+
 
 
 
