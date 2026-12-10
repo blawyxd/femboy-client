@@ -263,6 +263,20 @@
     populateVersionSelect("vanilla", "1.20.4");
   }
 
+  async function addLocalModJar() {
+    const p = getSelectedProfile();
+    if (!p) { log("Select an instance first."); return; }
+    const jarPath = await api?.dialog?.selectFile([{ name: "Mod JAR", extensions: ["jar"] }]);
+    if (!jarPath) return;
+    const res = await api?.mods?.installLocal({ profileId: p.id, jarPath });
+    if (res?.ok) {
+      log(`Added mod: ${res.name}`);
+      refreshInstanceMods();
+    } else {
+      log(`Could not add mod: ${res?.message || "unknown error"}`);
+    }
+  }
+
   async function openInstanceFolder(subdir = "") {
     const p = getSelectedProfile();
     if (!p?.gameDir) return;
@@ -742,6 +756,24 @@
     // Instance modal
     $("inst-close").addEventListener("click", closeInstanceModal);
     $("inst-select").addEventListener("click", closeInstanceModal);
+
+    // Quick menu (Home)
+    const qmNeedProfile = () => { const p=getSelectedProfile(); if(!p) log("Select an instance first."); return p; };
+    $("qm-edit-instance")?.addEventListener("click", () => { const p = qmNeedProfile(); if (p) openInstanceModal(p); });
+    $("qm-find-mods")?.addEventListener("click", () => {
+      const p = qmNeedProfile(); if (!p) return;
+      switchTab("mods"); switchModSubtab("mods");
+      const loader = (p.type && p.type !== "vanilla") ? p.type : "";
+      $("mods-loader").value = loader;
+      populateSearchVersionSelect("mods-version", loader, p.version || "");
+      $("mods-target").textContent = `${p.name} (${p.version}, ${p.type})`;
+      $("mods-query").value = "";
+      searchMods(true);
+    });
+    $("qm-open-mods")?.addEventListener("click", () => { if(qmNeedProfile()) openInstanceFolder("mods"); });
+    $("qm-open-resourcepacks")?.addEventListener("click", () => { if(qmNeedProfile()) openInstanceFolder("resourcepacks"); });
+    $("qm-open-screenshots")?.addEventListener("click", () => { if(qmNeedProfile()) openInstanceFolder("screenshots"); });
+    $("qm-open-instance-folder")?.addEventListener("click", () => { if(qmNeedProfile()) openInstanceFolder(""); });
     $("inst-open-folder").addEventListener("click", () => openInstanceFolder(""));
     $("inst-open-mods").addEventListener("click", () => openInstanceFolder("mods"));
     $("inst-open-resourcepacks").addEventListener("click", () => openInstanceFolder("resourcepacks"));
@@ -750,6 +782,7 @@
     $("inst-open-logs").addEventListener("click", () => openInstanceFolder("logs"));
     $("inst-open-crash").addEventListener("click", () => openInstanceFolder("crash-reports"));
     $("inst-refresh-mods").addEventListener("click", refreshInstanceMods);
+    $("inst-add-mod-jar").addEventListener("click", addLocalModJar);
     $("inst-find-mods").addEventListener("click", () => {
       const p = getSelectedProfile();
       closeInstanceModal();

@@ -70,7 +70,7 @@
 
         <div class="sidebar-footer">
           <div class="tiny">Femboy Client</div>
-          <div class="tiny muted" id="update-status">v0.1.13</div>
+          <div class="tiny muted" id="update-status">v0.1.14</div>
         </div>
       </aside>
 
@@ -123,6 +123,37 @@
             <button class="btn-secondary btn-small" id="btn-add-profile">+ New Instance</button>
           </div>
           <div id="profiles-list" class="profiles-grid"></div>
+
+          <div class="section-header">
+            <h2>Quick Menu</h2>
+            <div class="muted">Shortcuts for the selected instance.</div>
+          </div>
+          <div class="quick-menu">
+            <button class="quick-menu-item" id="qm-edit-instance">
+              <span class="quick-menu-title">Edit Instance</span>
+              <span class="quick-menu-desc">Rename, change version/loader, or manage files.</span>
+            </button>
+            <button class="quick-menu-item" id="qm-find-mods">
+              <span class="quick-menu-title">Browse Mods</span>
+              <span class="quick-menu-desc">Open Modrinth mods filtered for this instance.</span>
+            </button>
+            <button class="quick-menu-item" id="qm-open-mods">
+              <span class="quick-menu-title">Mods Folder</span>
+              <span class="quick-menu-desc">Open the mods folder for the selected instance.</span>
+            </button>
+            <button class="quick-menu-item" id="qm-open-resourcepacks">
+              <span class="quick-menu-title">Resource Packs</span>
+              <span class="quick-menu-desc">Open resourcepacks for this instance.</span>
+            </button>
+            <button class="quick-menu-item" id="qm-open-screenshots">
+              <span class="quick-menu-title">Screenshots</span>
+              <span class="quick-menu-desc">View screenshots from this instance.</span>
+            </button>
+            <button class="quick-menu-item" id="qm-open-instance-folder">
+              <span class="quick-menu-title">Instance Folder</span>
+              <span class="quick-menu-desc">Open the full instance directory.</span>
+            </button>
+          </div>
 
           <div class="section-header">
             <h2>Launch Console</h2>
@@ -385,6 +416,7 @@
         <button class="btn-secondary btn-small" id="inst-open-screenshots">Screenshots</button>
         <button class="btn-secondary btn-small" id="inst-open-logs">Logs</button>
         <button class="btn-secondary btn-small" id="inst-open-crash">Crash Reports</button>
+        <button class="btn-secondary btn-small" id="inst-add-mod-jar">Add Mod JAR</button>
         <button class="btn-primary btn-small" id="inst-find-mods">Find Mods</button>
       </div>
 

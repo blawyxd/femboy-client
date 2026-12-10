@@ -199,6 +199,25 @@ ipcMain.handle("modpacks:install", async (_e, args) => {
   return res;
 });
 
+ipcMain.handle("mods:installLocal", async (_e, { profileId, jarPath }) => {
+  try {
+    const cfg = loadConfig();
+    const profile = (cfg.profiles || []).find((p) => p.id === profileId);
+    if (!profile) return { ok: false, message: "Profile not found." };
+    if (typeof jarPath !== "string" || !jarPath.trim()) return { ok: false, message: "No file selected." };
+    if (!fs.existsSync(jarPath)) return { ok: false, message: "File not found." };
+    const name = path.basename(jarPath);
+    if (!/\.jar(\.disabled)?$/i.test(name)) return { ok: false, message: "Please select a .jar mod file." };
+    const modsDir = path.join(profile.gameDir || cfg.gameDir, "mods");
+    fs.mkdirSync(modsDir, { recursive: true });
+    const dest = path.join(modsDir, name);
+    fs.copyFileSync(jarPath, dest);
+    return { ok: true, name, dest };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
+});
+
 // Auth
 ipcMain.handle("auth:loginMicrosoft", async () => {
   try {

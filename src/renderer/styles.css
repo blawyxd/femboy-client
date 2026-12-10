@@ -425,3 +425,27 @@ img, svg { display: block; }
 .version-row:last-child { border-bottom: none; }
 .version-row-name { font-size: 13px; color: #f3edf2; font-weight: 600; }
 .version-row-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* Quick menu */
+.quick-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.quick-menu-item {
+  text-align: left;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.07);
+  background: rgba(255,255,255,0.03);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .16s var(--ease), border-color .16s var(--ease), transform .16s var(--ease);
+}
+.quick-menu-item:hover {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(240,155,200,0.2);
+  transform: translateY(-1px);
+}
+.quick-menu-title { display: block; font-weight: 650; color: #f7f1f6; margin-bottom: 5px; font-size: 14px; }
+.quick-menu-desc { display: block; font-size: 12px; color: var(--muted); line-height: 1.5; }

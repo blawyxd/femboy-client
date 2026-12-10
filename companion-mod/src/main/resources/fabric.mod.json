@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "femboy-companion",
+  "version": "${version}",
+  "name": "Femboy Client Companion",
+  "description": "A small in-game menu for Femboy Client.",
+  "authors": ["Femboy Client"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.femboy.companion.FemboyCompanionClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

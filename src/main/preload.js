@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld("femboy", {
     versions: (args) => ipcRenderer.invoke("mods:versions", args),
     install: (args) => ipcRenderer.invoke("mods:install", args),
     installPack: (args) => ipcRenderer.invoke("modpacks:install", args),
+    installLocal: (args) => ipcRenderer.invoke("mods:installLocal", args),
     onProgress: (handler) => on("mods:progress", handler)
   },
   auth: {
