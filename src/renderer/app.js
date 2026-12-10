@@ -847,8 +847,8 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.9 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.9";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.10 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.10";
     });
   }
 

@@ -119,6 +119,7 @@ async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gam
 
   onProgress?.({ percent: 0, label: `Starting download: ${file.filename}` });
   await downloadFile(file.url, dest, onProgress, file.filename);
+  removeDuplicateModJars(dest, onProgress);
   onProgress?.({ percent: 100, label: `Installed ${file.filename}` });
 
   return {
@@ -136,6 +137,34 @@ function safeJoin(base, rel) {
   const baseResolved = path.resolve(base);
   if (!target.startsWith(baseResolved)) throw new Error("Unsafe path in modpack.");
   return target;
+}
+
+function modBaseName(filename) {
+  const name = String(filename || "").replace(/\.jar(\.disabled)?$/i, "");
+  // cut at common version/build separators to get a stable mod identity-ish prefix
+  const cut = name.split(/(?=-\d)|(?=\+)|(?=_mc)|(?=-mc)|(?=-fabric)|(?=-forge)|(?=-neoforge)|(?=-quilt)/i)[0];
+  return (cut || name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function removeDuplicateModJars(destPath, onProgress) {
+  try {
+    const dir = path.dirname(destPath);
+    const base = path.basename(destPath);
+    if (!/\.jar(\.disabled)?$/i.test(base)) return;
+    if (path.basename(dir).toLowerCase() !== "mods") return;
+    const incomingBase = modBaseName(base);
+    if (!incomingBase || incomingBase.length < 4) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      if (!/\.jar(\.disabled)?$/i.test(entry.name)) continue;
+      if (entry.name.toLowerCase() === base.toLowerCase()) continue;
+      const otherBase = modBaseName(entry.name);
+      if (otherBase === incomingBase) {
+        fs.rmSync(path.join(dir, entry.name), { force: true });
+        onProgress?.({ label: `Removed old duplicate: ${entry.name}` });
+      }
+    }
+  } catch (_e) {}
 }
 
 async function installModpack({ projectId, slug, gameVersion = "", loader = "", gameDir }, onProgress) {
@@ -187,6 +216,7 @@ async function installModpack({ projectId, slug, gameVersion = "", loader = "", 
       onProgress?.({ label: `Downloading modpack file ${done}/${total}: ${path.basename(rel)}`, percent: (done / total) * 100 });
       try {
         await downloadFile(url, dest, null, path.basename(rel));
+        removeDuplicateModJars(dest, onProgress);
       } catch (err) {
         onProgress?.({ label: `Skipped ${path.basename(rel)}: ${err.message}` });
       }
@@ -230,5 +260,8 @@ function copyDir(src, dest) {
 }
 
 module.exports = { searchMods, searchModpacks, getProjectVersions, downloadMod, installModpack };
+
+
+
 
 
