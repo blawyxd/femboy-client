@@ -117,6 +117,19 @@ ipcMain.handle("files:delete", async (_e, targetPath) => {
     return { ok: false, message: err?.message || String(err) };
   }
 });
+ipcMain.handle("files:rename", async (_e, fromPath, toPath) => {
+  try {
+    if (typeof fromPath !== "string" || !fromPath.trim() || typeof toPath !== "string" || !toPath.trim()) {
+      return { ok: false, message: "Invalid path." };
+    }
+    if (!fs.existsSync(fromPath)) return { ok: false, message: "File not found." };
+    fs.mkdirSync(path.dirname(toPath), { recursive: true });
+    fs.renameSync(fromPath, toPath);
+    return { ok: true, path: toPath };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
+});
 ipcMain.handle("files:ensureDir", async (_e, dirPath) => {
   try {
     if (typeof dirPath !== "string" || !dirPath.trim()) return { ok: false, message: "No path." };
@@ -247,6 +260,7 @@ ipcMain.handle("launch:cancel", async () => {
   activeLaunch = null;
   return { ok: true };
 });
+
 
 
 

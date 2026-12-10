@@ -291,15 +291,25 @@
     }
     list.innerHTML = "";
     for (const item of items) {
+      const disabled = /\.jar\.disabled$/i.test(item.name);
       const row = document.createElement("div");
       row.className = "instance-mod-item";
       row.innerHTML = `
         <div>
           <div class="instance-mod-name">${escapeHtml(item.name)}</div>
-          <div class="instance-mod-meta">mod file</div>
+          <div class="instance-mod-meta">${disabled ? "disabled" : "enabled"}</div>
         </div>
-        <button class="mini-btn danger" data-del-mod="${escapeHtml(item.path)}">Remove</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="mini-btn" data-toggle-mod="${escapeHtml(item.path)}">${disabled ? "Enable" : "Disable"}</button>
+          <button class="mini-btn danger" data-del-mod="${escapeHtml(item.path)}">Remove</button>
+        </div>
       `;
+      row.querySelector("[data-toggle-mod]").addEventListener("click", async () => {
+        const to = disabled ? item.path.replace(/\.disabled$/i, "") : (item.path + ".disabled");
+        const r = await api.files.rename(item.path, to);
+        if (!r?.ok) log(`Could not update mod: ${r?.message || "unknown error"}`);
+        refreshInstanceMods();
+      });
       row.querySelector("[data-del-mod]").addEventListener("click", async () => {
         const ok = confirm(`Remove ${item.name}?`);
         if (!ok) return;
@@ -729,6 +739,8 @@
     $("inst-open-resourcepacks").addEventListener("click", () => openInstanceFolder("resourcepacks"));
     $("inst-open-shaderpacks").addEventListener("click", () => openInstanceFolder("shaderpacks"));
     $("inst-open-screenshots").addEventListener("click", () => openInstanceFolder("screenshots"));
+    $("inst-open-logs").addEventListener("click", () => openInstanceFolder("logs"));
+    $("inst-open-crash").addEventListener("click", () => openInstanceFolder("crash-reports"));
     $("inst-refresh-mods").addEventListener("click", refreshInstanceMods);
     $("inst-find-mods").addEventListener("click", () => {
       const p = getSelectedProfile();
@@ -802,6 +814,19 @@
     });
     $("skin-tool-mcskins").addEventListener("click", () => api?.shell?.openExternal("https://www.minecraft.net/msaprofile/mygames/editskin"));
 
+    // About
+    $("btn-open-github").addEventListener("click", () => api?.shell?.openExternal("https://github.com/blawyxd/femboy-client"));
+    $("btn-check-updates").addEventListener("click", async () => {
+      log("Checking for updates...");
+      setStatus("checking for updates...");
+      try {
+        const r = await api?.updates?.check();
+        if (r && r.ok === false) log(`Update check failed: ${r.message || "unknown error"}`);
+      } catch (e) {
+        log(`Update check failed: ${e?.message || String(e)}`);
+      }
+    });
+
     $("btn-mods-search").addEventListener("click", () => searchMods(true));
     $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(true); });
     $("mods-loader").addEventListener("change", () => { populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value); searchMods(true); });
@@ -843,12 +868,17 @@
     api?.updates?.onStatus?.((p) => {
       const el = $("update-status");
       if (!el) return;
-      if (p?.status === "checking") el.textContent = "checking for updates...";
-      else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
-      else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
-      else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.10 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.10";
+      if (p?.status === "checking") { el.textContent = "Checking for updates..."; }
+      else if (p?.status === "available") { el.textContent = `Update ${p.version || ""} available`; log(`Update available: v${p.version || "?"} (downloading...)`); }
+      else if (p?.status === "downloading") { el.textContent = `Downloading update ${p.percent || 0}%`; }
+      else if (p?.status === "downloaded") {
+        el.textContent = `Update ${p.version || ""} ready (restart)`;
+        log(`Update ${p.version || ""} downloaded. Restart to install.`);
+        const installNow = confirm(`Update v${p.version || "?"} is ready. Restart and install now?`);
+        if (installNow) api?.updates?.install();
+      }
+      else if (p?.status === "up-to-date") { el.textContent = "Up to date"; log("You're on the latest version."); }
+      else if (p?.status === "error") { el.textContent = "Update check failed"; log(`Update error: ${p.message || "unknown"}`); }
     });
   }
 
@@ -883,6 +913,9 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+
+
 
 
 
