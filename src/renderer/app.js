@@ -439,7 +439,8 @@
       const data = await api.mods.search({ query, loader, version, limit: 24 });
       const hits = data?.hits || [];
       if (!hits.length) {
-        results.innerHTML = `<div class="muted">No mods found. Try another search.</div>`;
+        const hasFilters = loader || version;
+        results.innerHTML = `<div class="muted">No mods found.${hasFilters ? " Try clearing the loader/version filters, or check the exact name on Modrinth." : " Try another search."}</div>`;
         return;
       }
       results.innerHTML = "";
@@ -515,7 +516,8 @@
       const data = await api.mods.searchPacks({ query, loader, version, limit: 24 });
       const hits = data?.hits || [];
       if (!hits.length) {
-        results.innerHTML = `<div class="muted">No modpacks found.</div>`;
+        const hasFilters = loader || version;
+        results.innerHTML = `<div class="muted">No modpacks found.${hasFilters ? " Try clearing the loader/version filters, or check the exact name on Modrinth." : " Try another search."}</div>`;
         return;
       }
       results.innerHTML = "";
@@ -735,6 +737,7 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
 
 
 
