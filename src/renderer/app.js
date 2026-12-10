@@ -462,15 +462,23 @@
   }
 
   async function launch() {
+    if (state.launching) return;
     const profile = getSelectedProfile();
     if (!profile) { log("No instance selected."); return; }
+    state.launching = true;
+    const btn = $("btn-launch");
+    if (btn) { btn.disabled = true; btn.style.opacity = "0.7"; btn.querySelector("span").textContent = "Launching..."; }
     setStatus("Preparing launch...");
     setProgress(0, "0%");
     log(`Launching ${profile.name} (${profile.version})...`);
     const res = await api.launch.start(profile);
     if (!res || !res.ok) {
+      state.launching = false;
+      if (btn) { btn.disabled = false; btn.style.opacity = ""; const s = btn.querySelector("span"); if (s) s.textContent = "Launch"; }
       setStatus("launch failed.");
       log(`Launch error: ${res?.message || "unknown error"}`);
+    } else {
+      if (btn) { const s = btn.querySelector("span"); if (s) s.textContent = "Running"; }
     }
   }
 
@@ -847,11 +855,18 @@
       setProgress(percent, p?.label || `${Math.round(percent)}%`);
       if (p?.label) setStatus(p.label);
     });
+    const resetLaunchBtn = () => {
+      state.launching = false;
+      const btn = $("btn-launch");
+      if (btn) { btn.disabled = false; btn.style.opacity = ""; const s = btn.querySelector("span"); if (s) s.textContent = "Launch"; }
+    };
     api?.launch.onClose((payload) => {
+      resetLaunchBtn();
       setStatus(`minecraft closed (code ${payload?.code ?? "?"}).`);
       log(`Minecraft exited with code ${payload?.code ?? "?"}`);
     });
     api?.launch.onError((payload) => {
+      resetLaunchBtn();
       setStatus("launch error.");
       log(`Error: ${payload?.message || "unknown"}`);
     });
