@@ -439,3 +439,18 @@ button, input, select { font: inherit; }
 .skin-tool-name { display: block; font-weight: 700; color: #ffeaf5; margin-bottom: 4px; }
 .skin-tool-desc { display: block; font-size: 12px; color: var(--muted); }
 @media (max-width: 980px) { .skin-layout { grid-template-columns: 1fr; } }
+
+/* Mod version picker */
+.hidden { display: none !important; }
+.mod-version-picker {
+  margin-top: 12px; padding: 10px; border-radius: 12px;
+  background: rgba(0,0,0,0.18); border: 1px solid rgba(255,143,203,0.12);
+  max-height: 220px; overflow: auto;
+}
+.version-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 4px; border-bottom: 1px solid rgba(255,143,203,0.08);
+}
+.version-row:last-child { border-bottom: none; }
+.version-row-name { font-size: 13px; color: #ffeaf5; font-weight: 600; }
+.version-row-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }

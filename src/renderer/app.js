@@ -524,10 +524,13 @@
           </div>
           <div class="mod-actions">
             <button class="btn-secondary btn-small" data-install="${escapeHtml(mod.project_id)}" data-slug="${escapeHtml(mod.slug || "")}">Install</button>
+            <button class="mini-btn" data-versions="${escapeHtml(mod.project_id)}">Versions</button>
             <button class="mini-btn" data-open="${escapeHtml(mod.slug || "")}">Open Page</button>
           </div>
+          <div class="mod-version-picker hidden" id="vp-${escapeHtml(mod.project_id)}"></div>
         `;
         card.querySelector("[data-install]").addEventListener("click", () => installMod(mod));
+        card.querySelector("[data-versions]").addEventListener("click", () => toggleModVersions(mod, card));
         card.querySelector("[data-open]").addEventListener("click", () => {
           if (mod.slug) api.shell.openExternal(`https://modrinth.com/mod/${mod.slug}`);
         });
@@ -542,7 +545,44 @@
     }
   }
 
-  async function installMod(mod) {
+  async function toggleModVersions(mod, card) {
+    const box = card.querySelector(`#vp-${CSS.escape(mod.project_id)}`);
+    if (!box) return;
+    if (!box.classList.contains("hidden")) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="muted" style="font-size:12px;padding:8px 0;">Loading versions...</div>`;
+    try {
+      const profile = getSelectedProfile();
+      const loader = profile && profile.type !== "vanilla" ? profile.type : ($("mods-loader").value || "");
+      const gameVersion = profile?.version || $("mods-version").value || "";
+      const versions = await api.mods.versions({ projectId: mod.project_id, loader, gameVersion });
+      const list = Array.isArray(versions) ? versions.slice(0, 12) : [];
+      if (!list.length) {
+        box.innerHTML = `<div class="muted" style="font-size:12px;padding:8px 0;">No matching versions found for this instance.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((v) => {
+        const name = escapeHtml(v.version_number || v.name || v.id);
+        const type = escapeHtml(v.version_type || "");
+        const date = v.date_published ? new Date(v.date_published).toLocaleDateString() : "";
+        return `
+          <div class="version-row">
+            <div class="version-row-main">
+              <div class="version-row-name">${name}</div>
+              <div class="version-row-meta">${type}${date ? " · " + escapeHtml(date) : ""}</div>
+            </div>
+            <button class="mini-btn" data-install-version="${escapeHtml(v.id)}">Install</button>
+          </div>`;
+      }).join("");
+      box.querySelectorAll("[data-install-version]").forEach((btn) => {
+        btn.addEventListener("click", () => installMod(mod, btn.getAttribute("data-install-version")));
+      });
+    } catch (err) {
+      box.innerHTML = `<div class="muted" style="font-size:12px;padding:8px 0;">Failed to load versions: ${escapeHtml(err.message || String(err))}</div>`;
+    }
+  }
+
+  async function installMod(mod, versionId = "") {
     const profile = getSelectedProfile();
     if (!profile) { log("Select an instance first."); return; }
     log(`Installing ${mod.title} for ${profile.name}...`);
@@ -553,7 +593,8 @@
         projectId: mod.project_id,
         slug: mod.slug,
         gameVersion: profile.version,
-        loader: profile.type === "vanilla" ? null : profile.type
+        loader: profile.type === "vanilla" ? null : profile.type,
+        versionId
       });
       if (res?.ok) {
         log(`Installed ${mod.title} -> ${res.fileName}`);
@@ -806,8 +847,8 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.8 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.8";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.9 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.9";
     });
   }
 
@@ -842,6 +883,8 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+
 
 
 

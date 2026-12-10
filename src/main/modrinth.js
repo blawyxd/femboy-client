@@ -98,12 +98,16 @@ async function downloadFile(url, destPath, onProgress, labelName) {
   return destPath;
 }
 
-async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gameDir }, onProgress) {
+async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gameDir, versionId = "" }, onProgress) {
   if (!projectId) throw new Error("Missing projectId");
   if (!gameDir) throw new Error("Missing gameDir");
 
   const versions = await getProjectVersions({ projectId, loader, gameVersion });
-  const best = pickBestVersion(versions, { loader, gameVersion });
+  let best = null;
+  if (versionId) {
+    best = (versions || []).find((v) => v.id === versionId) || null;
+  }
+  if (!best) best = pickBestVersion(versions, { loader, gameVersion });
   if (!best) return { ok: false, message: "No compatible version found." };
 
   const file = (best.files || []).find((f) => f.primary) || (best.files || [])[0];
@@ -226,4 +230,5 @@ function copyDir(src, dest) {
 }
 
 module.exports = { searchMods, searchModpacks, getProjectVersions, downloadMod, installModpack };
+
 
