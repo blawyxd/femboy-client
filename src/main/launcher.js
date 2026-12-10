@@ -33,23 +33,30 @@ async function downloadFile(url, destPath, onStatus) {
   return destPath;
 }
 
-async function ensureJavaInstalled(onStatus) {
+async function ensureJavaInstalled(onStatus, major = 21) {
   const base = path.join(process.env.APPDATA || process.env.USERPROFILE || ".", "FemboyClient", "runtime");
-  const javaDir = path.join(base, "jre-21");
+  const javaDir = path.join(base, `jre-${major}`);
   const marker = path.join(javaDir, "java-bin.txt");
 
   if (fs.existsSync(marker)) {
     const p = fs.readFileSync(marker, "utf-8").trim();
-    if (p && fs.existsSync(p) && javaWorks(p)) return p;
+    const v = p ? getJavaMajorVersion(p) : null;
+    if (p && fs.existsSync(p) && v && v >= major) return p;
   }
 
   ensureDir(base);
-  const zipPath = path.join(base, "jre-21.zip");
-  const url = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse";
-  onStatus?.("Java not found. Downloading Java 21 (Temurin)...");
-  await downloadFile(url, zipPath, onStatus);
+  const zipPath = path.join(base, `jre-${major}.zip`);
+  const urlJre = `https://api.adoptium.net/v3/binary/latest/${major}/ga/windows/x64/jre/hotspot/normal/eclipse`;
+  const urlJdk = `https://api.adoptium.net/v3/binary/latest/${major}/ga/windows/x64/jdk/hotspot/normal/eclipse`;
+  onStatus?.(`Java ${major} not found. Downloading Java ${major} (Temurin)...`);
+  try {
+    await downloadFile(urlJre, zipPath, onStatus);
+  } catch (_e) {
+    onStatus?.(`JRE package unavailable, downloading JDK ${major}...`);
+    await downloadFile(urlJdk, zipPath, onStatus);
+  }
 
-  onStatus?.("Extracting Java...");
+  onStatus?.(`Extracting Java ${major}...`);
   fs.rmSync(javaDir, { recursive: true, force: true });
   ensureDir(javaDir);
   await extract(zipPath, { dir: javaDir });
@@ -67,7 +74,8 @@ async function ensureJavaInstalled(onStatus) {
   walk(javaDir, 0);
 
   try { fs.rmSync(zipPath, { force: true }); } catch (_e) {}
-  if (!found || !javaWorks(found)) throw new Error("Java downloaded but could not be verified.");
+  const foundMajor = found ? getJavaMajorVersion(found) : null;
+  if (!found || !foundMajor || foundMajor < major) throw new Error(`Java ${major} downloaded but could not be verified.`);
   fs.writeFileSync(marker, found, "utf-8");
   onStatus?.(`Java ready: ${found}`);
   return found;
@@ -78,34 +86,78 @@ function normalizeVersion(version) {
   return v || "1.20.4";
 }
 
-function javaWorks(javaPath) {
+function getJavaVersionOutput(javaPath) {
   try {
     const res = spawnSync(javaPath, ["-version"], { encoding: "utf-8", windowsHide: true, timeout: 8000 });
-    // java -version usually writes to stderr; any output means it's runnable
-    return res.status === 0 || !!((res.stderr || "").trim() || (res.stdout || "").trim());
+    return `${res.stdout || ""}\n${res.stderr || ""}`.trim();
   } catch (_e) {
-    return false;
+    return "";
   }
 }
 
-function resolveJavaPath(configured, onStatus) {
+function getJavaMajorVersion(javaPath) {
+  const out = getJavaVersionOutput(javaPath);
+  if (!out) return null;
+  // examples: "1.8.0_402", "17.0.10", "21.0.2", "25"
+  const m = out.match(/version\s+"([^"]+)"/i) || out.match(/openjdk\s+version\s+"([^"]+)"/i);
+  const ver = m ? m[1] : (out.match(/\b(\d+(?:\.\d+)*)\b/) || [])[1];
+  if (!ver) return null;
+  const parts = ver.split(".");
+  if (parts[0] === "1" && parts[1]) return Number(parts[1]); // legacy 1.8
+  return Number(parts[0]);
+}
+
+function javaWorks(javaPath) {
+  const major = getJavaMajorVersion(javaPath);
+  return Number.isFinite(major) && major > 0;
+}
+
+function requiredJavaMajorForMc(mcVersion) {
+  const v = String(mcVersion || "").trim();
+  const m = v.match(/^(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (m) {
+    const major = Number(m[1]);
+    const minor = Number(m[2]);
+    const patch = Number(m[3] || 0);
+    if (major === 1) {
+      if (minor > 20) return 21; // 1.21+
+      if (minor === 20 && patch >= 5) return 21; // 1.20.5+
+      if (minor >= 18) return 17; // 1.18 - 1.20.4
+      if (minor === 17) return 16;
+      return 8; // 1.16.5 and below (8 is safest)
+    }
+  }
+  // New year-based scheme (26.x, 27.x...) - use Java 25+ for 26+
+  const y = v.match(/^(\d+)(?:\.(\d+))?/);
+  if (y) {
+    const year = Number(y[1]);
+    if (year >= 26) return 25;
+  }
+  return 21;
+}
+
+function resolveJavaPath(configured, onStatus, requiredMajor = 8) {
   const configuredPath = String(configured || "").trim();
+  const ok = (p) => {
+    const v = getJavaMajorVersion(p);
+    return Number.isFinite(v) && v >= requiredMajor;
+  };
 
   // 1) explicit configured path
   if (configuredPath && configuredPath !== "java") {
-    if (fs.existsSync(configuredPath) && javaWorks(configuredPath)) return configuredPath;
-    if (javaWorks(configuredPath)) return configuredPath;
+    if (fs.existsSync(configuredPath) && ok(configuredPath)) return configuredPath;
+    if (ok(configuredPath)) return configuredPath;
   }
 
   // 2) plain "java" on PATH
-  if (javaWorks("java")) return "java";
+  if (ok("java")) return "java";
 
   // 3) Windows "where java"
   try {
     const where = spawnSync("where", ["java"], { encoding: "utf-8", windowsHide: true, timeout: 8000 });
     const lines = String(where.stdout || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     for (const line of lines) {
-      if (fs.existsSync(line) && javaWorks(line)) return line;
+      if (fs.existsSync(line) && ok(line)) return line;
     }
   } catch (_e) {}
 
@@ -162,8 +214,20 @@ function resolveJavaPath(configured, onStatus) {
     candidates.push(path.join(process.env["JAVA_HOME"], "bin", "java.exe"));
   }
 
+  // Our own managed runtimes
+  const managed = path.join(process.env.APPDATA || process.env.USERPROFILE || ".", "FemboyClient", "runtime");
+  try {
+    if (fs.existsSync(managed)) {
+      for (const entry of fs.readdirSync(managed, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        candidates.push(path.join(managed, entry.name, "bin", "javaw.exe"));
+        candidates.push(path.join(managed, entry.name, "bin", "java.exe"));
+      }
+    }
+  } catch (_e) {}
+
   for (const c of candidates) {
-    if (fs.existsSync(c) && javaWorks(c)) {
+    if (fs.existsSync(c) && ok(c)) {
       onStatus?.(`Found Java: ${c}`);
       return c;
     }
@@ -182,12 +246,15 @@ async function launchMinecraft({ profile, config, onStatus, onProgress, onClose 
   const versionNumber = normalizeVersion(profile.version);
   const memoryMax = config.maxRam || "4G";
   const memoryMin = config.minRam || "2G";
-  onStatus?.("Looking for Java...");
-  let javaPath = resolveJavaPath(config.javaPath || "java", onStatus);
-  if (!javaWorks(javaPath)) {
-    javaPath = await ensureJavaInstalled(onStatus);
+  const requiredJava = requiredJavaMajorForMc(versionNumber);
+  onStatus?.(`Looking for Java ${requiredJava}+...`);
+  let javaPath = resolveJavaPath(config.javaPath || "java", onStatus, requiredJava);
+  const foundMajor = getJavaMajorVersion(javaPath);
+  if (!foundMajor || foundMajor < requiredJava) {
+    javaPath = await ensureJavaInstalled(onStatus, requiredJava);
   }
-  onStatus?.(`Using Java: ${javaPath}`);
+  const finalMajor = getJavaMajorVersion(javaPath);
+  onStatus?.(`Using Java ${finalMajor || "?"}: ${javaPath}`);
 
   onStatus?.("Checking account...");
   const authorization = await getLaunchAuth(config, onStatus);
@@ -251,3 +318,9 @@ function cancelLaunch() {
 }
 
 module.exports = { launchMinecraft, cancelLaunch };
+
+
+
+
+
+
