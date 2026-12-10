@@ -1,0 +1,586 @@
+(() => {
+  const api = window.femboy;
+  const state = {
+    config: null,
+    selectedProfileId: null,
+    logs: [],
+    account: null
+  };
+
+  const MC_VERSIONS_ALL = [
+    "1.21.5","1.21.4","1.21.3","1.21.1","1.21",
+    "1.20.6","1.20.5","1.20.4","1.20.3","1.20.2","1.20.1","1.20",
+    "1.19.4","1.19.3","1.19.2","1.19.1","1.19",
+    "1.18.2","1.18.1","1.18",
+    "1.17.1","1.17",
+    "1.16.5","1.16.4","1.16.3","1.16.2","1.16.1","1.16",
+    "1.15.2","1.15.1","1.15",
+    "1.14.4","1.14.3","1.14.2","1.14.1","1.14",
+    "1.13.2","1.13.1","1.13",
+    "1.12.2","1.12.1","1.12",
+    "1.11.2","1.11.1","1.11",
+    "1.10.2","1.10.1","1.10",
+    "1.9.4","1.9.3","1.9.2","1.9.1","1.9",
+    "1.8.9","1.8.8","1.8",
+    "1.7.10","1.7.2",
+    "1.6.4","1.5.2","1.4.7","1.3.2","1.2.5","1.1","1.0"
+  ];
+
+  const MC_VERSIONS_BY_LOADER = {
+    vanilla: MC_VERSIONS_ALL,
+    fabric: ["1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.5","1.20.4","1.20.2","1.20.1","1.20","1.19.4","1.19.3","1.19.2","1.19","1.18.2","1.18.1","1.18","1.17.1","1.17","1.16.5","1.16.4","1.16.3","1.16.2","1.16.1","1.16","1.15.2","1.15","1.14.4","1.14"],
+    forge: ["1.20.6","1.20.4","1.20.3","1.20.2","1.20.1","1.20","1.19.4","1.19.3","1.19.2","1.19.1","1.19","1.18.2","1.18.1","1.18","1.17.1","1.16.5","1.16.4","1.16.3","1.16.2","1.16.1","1.15.2","1.14.4","1.13.2","1.12.2","1.11.2","1.10.2","1.9.4","1.8.9","1.7.10"],
+    neoforge: ["1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.5","1.20.4","1.20.3","1.20.2"],
+    quilt: ["1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.5","1.20.4","1.20.2","1.20.1","1.20","1.19.4","1.19.3","1.19.2","1.19","1.18.2"]
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  function log(msg) {
+    const time = new Date().toLocaleTimeString();
+    state.logs.push({ time, msg: String(msg) });
+    const el = $("log");
+    if (!el) return;
+    const line = document.createElement("div");
+    line.className = "log-line";
+    line.innerHTML = `<span class="t">[${time}]</span>${escapeHtml(String(msg))}`;
+    el.appendChild(line);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function setStatus(text) {
+    const el = $("launch-status");
+    if (el) el.textContent = `Status: ${text}`;
+  }
+
+  function setProgress(percent, label) {
+    const p = Math.max(0, Math.min(100, Number(percent) || 0));
+    const fill = $("launch-progress");
+    const text = $("launch-progress-text");
+    if (fill) fill.style.width = `${p}%`;
+    if (text) text.textContent = label || `${Math.round(p)}%`;
+  }
+
+  function switchTab(tab) {
+    $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${tab}`));
+  }
+
+  function getSelectedProfile() {
+    if (!state.config) return null;
+    return (state.config.profiles || []).find((p) => p.id === state.selectedProfileId) || null;
+  }
+
+  function renderProfiles() {
+    const list = $("profiles-list");
+    if (!list || !state.config) return;
+    list.innerHTML = "";
+    for (const profile of state.config.profiles || []) {
+      const card = document.createElement("div");
+      card.className = "profile-card" + (profile.id === state.selectedProfileId ? " selected" : "");
+      card.innerHTML = `
+        <div class="profile-card-top">
+          <div class="profile-icon">${escapeHtml(profile.icon || "🎀")}</div>
+          <div>
+            <div class="profile-card-name">${escapeHtml(profile.name)}</div>
+            <div class="profile-card-meta">${escapeHtml(profile.version)} • ${escapeHtml(profile.type || "vanilla")}</div>
+            <div class="profile-card-meta" style="margin-top:6px;opacity:.8;">${escapeHtml(profile.gameDir || "")}</div>
+          </div>
+        </div>
+        <div class="profile-card-actions">
+          <button class="mini-btn" data-action="select" data-id="${escapeHtml(profile.id)}">Select</button>
+          <button class="mini-btn" data-action="edit" data-id="${escapeHtml(profile.id)}">Rename/Edit</button>
+          <button class="mini-btn" data-action="folder" data-id="${escapeHtml(profile.id)}">Folder</button>
+          <button class="mini-btn danger" data-action="delete" data-id="${escapeHtml(profile.id)}">Delete</button>
+        </div>
+      `;
+      card.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (btn) return;
+        selectProfile(profile.id);
+      });
+      card.querySelector('[data-action="select"]').addEventListener("click", () => selectProfile(profile.id));
+      card.querySelector('[data-action="edit"]').addEventListener("click", () => openModal(profile));
+      card.querySelector('[data-action="folder"]').addEventListener("click", async () => {
+        if (profile.gameDir && api?.shell?.openPath) await api.shell.openPath(profile.gameDir);
+      });
+      card.querySelector('[data-action="delete"]').addEventListener("click", () => deleteProfile(profile.id));
+      list.appendChild(card);
+    }
+    syncSidebar();
+  }
+
+  function renderAccount() {
+    const acc = state.account;
+    const name = acc?.name || state.config?.username || "Femboy";
+    const signedIn = !!acc?.name && acc?.type === "microsoft";
+
+    $("sidebar-username").textContent = name;
+    $("account-status").textContent = signedIn ? "microsoft signed in" : "offline mode";
+    $("account-avatar").textContent = signedIn ? "💗" : "🩷";
+
+    const settingsName = $("settings-account-name");
+    const settingsDetail = $("settings-account-detail");
+    const settingsAvatar = $("settings-avatar");
+    if (settingsName) settingsName.textContent = signedIn ? acc.name : "Not signed in";
+    if (settingsDetail) settingsDetail.textContent = signedIn
+      ? `Signed in with Microsoft. UUID: ${acc.uuid || "unknown"}`
+      : "Offline mode — you can still test launches with a local name.";
+    if (settingsAvatar) settingsAvatar.textContent = signedIn ? "🪽" : "🎀";
+  }
+
+  function syncSidebar() {
+    const p = getSelectedProfile();
+    renderAccount();
+    $("sidebar-profile").textContent = p ? p.name : "No profile";
+    $("sidebar-version").textContent = p ? `${p.version} • ${p.type || "vanilla"}` : "pick one, cutie";
+  }
+
+  async function selectProfile(id) {
+    state.selectedProfileId = id;
+    if (state.config) {
+      state.config.selectedProfileId = id;
+      await api?.config.set({ selectedProfileId: id });
+    }
+    renderProfiles();
+  }
+
+  async function deleteProfile(id) {
+    if (!state.config) return;
+    if ((state.config.profiles || []).length <= 1) {
+      log("Can't delete the last profile, cutie.");
+      return;
+    }
+    state.config.profiles = state.config.profiles.filter((p) => p.id !== id);
+    if (state.selectedProfileId === id) {
+      state.selectedProfileId = state.config.profiles[0].id;
+      state.config.selectedProfileId = state.selectedProfileId;
+    }
+    await api?.config.set({ profiles: state.config.profiles, selectedProfileId: state.selectedProfileId });
+    renderProfiles();
+    log("Profile deleted.");
+  }
+
+  function versionsForLoader(loader) {
+    return MC_VERSIONS_BY_LOADER[loader] || MC_VERSIONS_ALL;
+  }
+
+  function populateVersionSelect(loader, selected) {
+    const sel = $("p-version");
+    if (!sel) return;
+    const versions = versionsForLoader(loader);
+    sel.innerHTML = "";
+    for (const v of versions) {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v;
+      if (v === selected) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    const note = $("p-version-note");
+    if (note) note.textContent = `Showing ${versions.length} versions for ${loader}.`;
+  }
+
+  function openModal(editProfile = null) {
+    state.editingProfileId = editProfile?.id || null;
+    $("modal-title").textContent = editProfile ? "Edit Profile" : "Add Profile";
+    $("p-name").value = editProfile?.name || "";
+    $("p-type").value = editProfile?.type || "vanilla";
+    $("p-icon").value = editProfile?.icon || "";
+    populateVersionSelect($("p-type").value, editProfile?.version || "1.20.4");
+    $("modal").classList.remove("hidden");
+  }
+
+  function closeModal() {
+    $("modal").classList.add("hidden");
+    state.editingProfileId = null;
+    $("p-name").value = "";
+    $("p-icon").value = "";
+    $("p-type").value = "vanilla";
+    populateVersionSelect("vanilla", "1.20.4");
+  }
+
+  async function saveProfileFromModal() {
+    const name = $("p-name").value.trim() || `Profile ${(state.config?.profiles?.length || 0) + 1}`;
+    const version = $("p-version").value.trim() || "1.20.4";
+    const type = $("p-type").value;
+    const icon = $("p-icon").value.trim() || "🎀";
+
+    if (state.editingProfileId) {
+      const p = (state.config.profiles || []).find((x) => x.id === state.editingProfileId);
+      if (p) {
+        p.name = name;
+        p.version = version;
+        p.type = type;
+        p.modloader = type === "vanilla" ? "none" : type;
+        p.icon = icon;
+      }
+      await api?.config.set({ profiles: state.config.profiles });
+      closeModal();
+      renderProfiles();
+      log(`Profile updated: ${name}`);
+      return;
+    }
+
+    const id = `profile-${Date.now()}`.replace(/[^a-zA-Z0-9-]/g, "");
+    const baseDir = state.config.instancesDir || state.config.gameDir;
+    const gameDir = `${baseDir}\\${id}`;
+    const profile = { id, name, version, type, modloader: type === "vanilla" ? "none" : type, icon, gameDir };
+    state.config.profiles.push(profile);
+    state.config.selectedProfileId = id;
+    state.selectedProfileId = id;
+    await api?.config.set({ profiles: state.config.profiles, selectedProfileId: id, instancesDir: state.config.instancesDir });
+    closeModal();
+    renderProfiles();
+    log(`Profile added: ${name} (${version}, ${type})`);
+  }
+
+  function fillSettings() {
+    const c = state.config || {};
+    $("set-username").value = c.username || "";
+    $("set-java").value = c.javaPath || "java";
+    $("set-gamedir").value = c.gameDir || "";
+    $("set-minram").value = c.minRam || "2G";
+    $("set-maxram").value = c.maxRam || "4G";
+    $("set-width").value = c.windowWidth || 1280;
+    $("set-height").value = c.windowHeight || 720;
+    $("set-close").checked = !!c.closeOnLaunch;
+  }
+
+  async function saveSettings() {
+    const patch = {
+      username: $("set-username").value.trim() || "Femboy",
+      javaPath: $("set-java").value.trim() || "java",
+      gameDir: $("set-gamedir").value.trim(),
+      minRam: $("set-minram").value.trim() || "2G",
+      maxRam: $("set-maxram").value.trim() || "4G",
+      windowWidth: Number($("set-width").value) || 1280,
+      windowHeight: Number($("set-height").value) || 720,
+      closeOnLaunch: $("set-close").checked
+    };
+    state.config = await api.config.set(patch);
+    syncSidebar();
+    log("Settings saved. cute and configured.");
+  }
+
+  async function resetSettings() {
+    state.config = await api.config.reset();
+    state.selectedProfileId = state.config.selectedProfileId;
+    fillSettings();
+    renderProfiles();
+    log("Settings reset to defaults.");
+  }
+
+  async function refreshAccount() {
+    if (!api?.auth) return;
+    const res = await api.auth.get();
+    state.account = res?.account || null;
+    renderAccount();
+  }
+
+  async function loginMicrosoft() {
+    if (!api?.auth) return;
+    setStatus("opening Microsoft sign-in...");
+    const res = await api.auth.loginMicrosoft();
+    if (res?.ok) {
+      state.account = res.account || null;
+      if (state.account?.name && state.config) {
+        state.config.username = state.account.name;
+        $("set-username").value = state.account.name;
+      }
+      renderAccount();
+      setStatus(`signed in as ${state.account?.name || "player"}.`);
+      log(`Signed in as ${state.account?.name || "player"}.`);
+    } else {
+      setStatus("sign-in failed.");
+      log(`Sign-in failed: ${res?.message || "unknown error"}`);
+    }
+  }
+
+  async function logoutMicrosoft() {
+    if (!api?.auth) return;
+    await api.auth.logout();
+    state.account = null;
+    renderAccount();
+    setStatus("signed out.");
+    log("Signed out of Microsoft account.");
+  }
+
+  async function launch() {
+    const profile = getSelectedProfile();
+    if (!profile) { log("No profile selected."); return; }
+    setStatus("warming up the launcher...");
+    setProgress(0, "0%");
+    log(`Launching ${profile.name} (${profile.version})...`);
+    const res = await api.launch.start(profile);
+    if (!res || !res.ok) {
+      setStatus("launch failed.");
+      log(`Launch error: ${res?.message || "unknown error"}`);
+    }
+  }
+
+  async function searchMods() {
+    const query = $("mods-query").value.trim();
+    const loader = $("mods-loader").value;
+    const version = $("mods-version").value.trim();
+    const results = $("mods-results");
+    results.innerHTML = `<div class="muted">Searching Modrinth...</div>`;
+    try {
+      const data = await api.mods.search({ query, loader, version, limit: 24 });
+      const hits = data?.hits || [];
+      if (!hits.length) {
+        results.innerHTML = `<div class="muted">No mods found. try another search, cutie.</div>`;
+        return;
+      }
+      results.innerHTML = "";
+      for (const mod of hits) {
+        const card = document.createElement("div");
+        card.className = "mod-card";
+        const icon = mod.icon_url
+          ? `<img src="${escapeHtml(mod.icon_url)}" alt="" />`
+          : "🧸";
+        card.innerHTML = `
+          <div class="mod-top">
+            <div class="mod-icon">${icon}</div>
+            <div>
+              <div class="mod-name">${escapeHtml(mod.title || mod.slug || "Unknown mod")}</div>
+              <div class="mod-author">by ${escapeHtml((mod.author || "unknown"))}</div>
+            </div>
+          </div>
+          <div class="mod-desc">${escapeHtml(mod.description || "No description.")}</div>
+          <div class="mod-meta">
+            <span>⬇ ${Number(mod.downloads || 0).toLocaleString()}</span>
+            <span>❤ ${Number(mod.follows || 0).toLocaleString()}</span>
+            <span>${escapeHtml(mod.project_type || "mod")}</span>
+          </div>
+          <div class="mod-actions">
+            <button class="btn-secondary btn-small" data-install="${escapeHtml(mod.project_id)}" data-slug="${escapeHtml(mod.slug || "")}">Install</button>
+            <button class="mini-btn" data-open="${escapeHtml(mod.slug || "")}">Open Page</button>
+          </div>
+        `;
+        card.querySelector("[data-install]").addEventListener("click", () => installMod(mod));
+        card.querySelector("[data-open]").addEventListener("click", () => {
+          if (mod.slug) api.shell.openExternal(`https://modrinth.com/mod/${mod.slug}`);
+        });
+        results.appendChild(card);
+      }
+    } catch (err) {
+      results.innerHTML = `<div class="muted">Search failed: ${escapeHtml(err.message || String(err))}</div>`;
+    }
+  }
+
+  async function installMod(mod) {
+    const profile = getSelectedProfile();
+    if (!profile) { log("Pick a profile first."); return; }
+    log(`Installing ${mod.title} for ${profile.name}...`);
+    setStatus(`installing ${mod.title}...`);
+    try {
+      const res = await api.mods.install({
+        profileId: profile.id,
+        projectId: mod.project_id,
+        slug: mod.slug,
+        gameVersion: profile.version,
+        loader: profile.type === "vanilla" ? null : profile.type
+      });
+      if (res?.ok) {
+        log(`Installed ${mod.title} -> ${res.fileName}`);
+        setStatus(`installed ${mod.title}.`);
+      } else {
+        log(`Install failed: ${res?.message || "unknown error"}`);
+        setStatus("mod install failed.");
+      }
+    } catch (err) {
+      log(`Install error: ${err.message || String(err)}`);
+      setStatus("mod install failed.");
+    }
+  }
+
+  async function searchPacks() {
+    const query = $("packs-query").value.trim();
+    const loader = $("packs-loader").value;
+    const version = $("packs-version").value.trim();
+    const results = $("packs-results");
+    results.innerHTML = `<div class="muted">Searching modpacks...</div>`;
+    try {
+      const data = await api.mods.searchPacks({ query, loader, version, limit: 24 });
+      const hits = data?.hits || [];
+      if (!hits.length) {
+        results.innerHTML = `<div class="muted">No modpacks found.</div>`;
+        return;
+      }
+      results.innerHTML = "";
+      for (const pack of hits) {
+        const card = document.createElement("div");
+        card.className = "mod-card";
+        const icon = pack.icon_url ? `<img src="${escapeHtml(pack.icon_url)}" alt="" />` : "📦";
+        card.innerHTML = `
+          <div class="mod-top">
+            <div class="mod-icon">${icon}</div>
+            <div>
+              <div class="mod-name">${escapeHtml(pack.title || pack.slug || "Unknown modpack")}</div>
+              <div class="mod-author">by ${escapeHtml((pack.author || "unknown"))}</div>
+            </div>
+          </div>
+          <div class="mod-desc">${escapeHtml(pack.description || "No description.")}</div>
+          <div class="mod-meta">
+            <span>⬇ ${Number(pack.downloads || 0).toLocaleString()}</span>
+            <span>❤ ${Number(pack.follows || 0).toLocaleString()}</span>
+            <span>modpack</span>
+          </div>
+          <div class="mod-actions">
+            <button class="btn-secondary btn-small" data-install-pack="${escapeHtml(pack.project_id)}">Install to Profile</button>
+            <button class="mini-btn" data-open-pack="${escapeHtml(pack.slug || "")}">Open Page</button>
+          </div>
+        `;
+        card.querySelector("[data-install-pack]").addEventListener("click", () => installPack(pack));
+        card.querySelector("[data-open-pack]").addEventListener("click", () => {
+          if (pack.slug) api.shell.openExternal(`https://modrinth.com/modpack/${pack.slug}`);
+        });
+        results.appendChild(card);
+      }
+    } catch (err) {
+      results.innerHTML = `<div class="muted">Search failed: ${escapeHtml(err.message || String(err))}</div>`;
+    }
+  }
+
+  async function installPack(pack) {
+    const profile = getSelectedProfile();
+    if (!profile) { log("Pick a profile first."); return; }
+    log(`Installing modpack ${pack.title} into ${profile.name}...`);
+    setStatus(`installing modpack ${pack.title}...`);
+    try {
+      const res = await api.mods.installPack({
+        profileId: profile.id,
+        projectId: pack.project_id,
+        slug: pack.slug,
+        gameVersion: $("packs-version").value.trim() || "",
+        loader: $("packs-loader").value || ""
+      });
+      if (res?.ok) {
+        log(`Modpack installed: ${pack.title} (${res.version || "unknown version"})`);
+        if (res.dependencies?.minecraft) log(`Modpack Minecraft version: ${res.dependencies.minecraft}`);
+        setStatus(`modpack installed: ${pack.title}.`);
+        // refresh config because main may have updated profile version/loader
+        state.config = await api.config.get();
+        renderProfiles();
+      } else {
+        log(`Modpack install failed: ${res?.message || "unknown error"}`);
+        setStatus("modpack install failed.");
+      }
+    } catch (err) {
+      log(`Modpack install error: ${err.message || String(err)}`);
+      setStatus("modpack install failed.");
+    }
+  }
+
+  function bindEvents() {
+    $$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+    $("btn-min").addEventListener("click", () => api?.window.minimize());
+    $("btn-max").addEventListener("click", () => api?.window.maximize());
+    $("btn-close").addEventListener("click", () => api?.window.close());
+
+    $("btn-launch").addEventListener("click", launch);
+    $("btn-clear-log").addEventListener("click", () => { $("log").innerHTML = ""; state.logs = []; });
+    $("btn-add-profile").addEventListener("click", () => openModal(null));
+    $("modal-cancel").addEventListener("click", closeModal);
+    $("modal-save").addEventListener("click", saveProfileFromModal);
+    $("p-type").addEventListener("change", () => populateVersionSelect($("p-type").value, $("p-version").value));
+
+    $("btn-save-settings").addEventListener("click", saveSettings);
+    $("btn-reset-settings").addEventListener("click", resetSettings);
+    $("btn-ms-login").addEventListener("click", loginMicrosoft);
+    $("btn-ms-logout").addEventListener("click", logoutMicrosoft);
+    $("btn-pick-java").addEventListener("click", async () => {
+      const p = await api.dialog.selectFile([{ name: "Java", extensions: ["exe"] }]);
+      if (p) $("set-java").value = p;
+    });
+    $("btn-pick-gamedir").addEventListener("click", async () => {
+      const p = await api.dialog.selectDir();
+      if (p) $("set-gamedir").value = p;
+    });
+    $("btn-open-game-dir").addEventListener("click", async () => {
+      if (!state.config?.gameDir) return;
+      if (api.shell.openPath) {
+        const res = await api.shell.openPath(state.config.gameDir);
+        if (!res?.ok) log(`Could not open game dir: ${res?.message || "unknown error"}`);
+      } else {
+        await api.shell.openExternal(`file:///${state.config.gameDir.replace(/\\/g, "/")}`);
+      }
+    });
+
+    $("btn-mods-search").addEventListener("click", searchMods);
+    $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(); });
+    $("btn-packs-search").addEventListener("click", searchPacks);
+    $("packs-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPacks(); });
+
+    api?.launch.onStatus((msg) => { setStatus(msg); log(msg); });
+    api?.launch.onProgress((p) => {
+      const percent = p?.percent ?? (p?.total ? (p.current / p.total) * 100 : 0);
+      setProgress(percent, p?.label || `${Math.round(percent)}%`);
+      if (p?.label) setStatus(p.label);
+    });
+    api?.launch.onClose((payload) => {
+      setStatus(`minecraft closed (code ${payload?.code ?? "?"}).`);
+      log(`Minecraft exited with code ${payload?.code ?? "?"}`);
+    });
+    api?.launch.onError((payload) => {
+      setStatus("launch error.");
+      log(`Error: ${payload?.message || "unknown"}`);
+    });
+    api?.mods.onProgress((p) => {
+      if (p?.label) log(p.label);
+    });
+    api?.config.onUpdated?.((cfg) => {
+      if (cfg) {
+        state.config = cfg;
+        renderProfiles();
+      }
+    });
+
+    api?.updates?.onStatus?.((p) => {
+      const el = $("update-status");
+      if (!el) return;
+      if (p?.status === "checking") el.textContent = "checking for updates...";
+      else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
+      else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
+      else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.0 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.0";
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    if (!api) {
+      log("Running in browser preview mode (Electron API not found).");
+      state.config = {
+        username: "Femboy", javaPath: "java", gameDir: "C:/Users/you/AppData/Roaming/.minecraft",
+        minRam: "2G", maxRam: "4G", windowWidth: 1280, windowHeight: 720, closeOnLaunch: false,
+        profiles: [
+          { id: "vanilla-latest", name: "Femboy Vanilla", version: "1.20.4", type: "vanilla", modloader: "none", icon: "🎀" },
+          { id: "fabric-cutie", name: "Fabric Cutie", version: "1.20.1", type: "fabric", modloader: "fabric", icon: "🩷" }
+        ],
+        selectedProfileId: "vanilla-latest"
+      };
+      state.selectedProfileId = state.config.selectedProfileId;
+      fillSettings();
+      renderProfiles();
+      return;
+    }
+
+    state.config = await api.config.get();
+    state.selectedProfileId = state.config.selectedProfileId || state.config.profiles?.[0]?.id || null;
+    fillSettings();
+    renderProfiles();
+    await refreshAccount();
+    log("Femboy Client ready. pick a profile and hit launch.");
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

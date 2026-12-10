@@ -1,0 +1,73 @@
+{
+  "name": "femboy-client",
+  "version": "0.1.0",
+  "description": "Femboy Client - a cute Minecraft launcher with Modrinth mod support.",
+  "main": "src/main/main.js",
+  "author": "killywilliy",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "electron-updater": "^6.8.11",
+    "extract-zip": "^2.0.1",
+    "minecraft-launcher-core": "^3.18.1",
+    "msmc": "^5.0.5"
+  },
+  "devDependencies": {
+    "electron": "^31.3.1",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "dev.femboy.client",
+    "productName": "Femboy Client",
+    "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "YOUR_GITHUB_OWNER",
+        "repo": "femboy-client"
+      }
+    ],
+    "files": [
+      "src/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "src/renderer/assets"
+    },
+    "win": {
+      "icon": "src/renderer/assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "Femboy-Client-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Femboy Client",
+      "artifactName": "Femboy-Client-Setup-${version}.exe"
+    }
+  }
+}

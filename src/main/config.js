@@ -1,0 +1,94 @@
+const fs = require("fs");
+const path = require("path");
+const { app } = require("electron");
+
+function configPath() {
+  return path.join(app.getPath("userData"), "config.json");
+}
+
+function instancesRoot() {
+  // Store alongside Modrinth-style app data area
+  return path.join(app.getPath("appData"), "FemboyClient", "profiles");
+}
+
+function defaultProfiles() {
+  const root = instancesRoot();
+  return [
+    {
+      id: "profile-1",
+      name: "Profile 1",
+      version: "1.20.4",
+      type: "vanilla",
+      modloader: "none",
+      icon: "🎀",
+      gameDir: path.join(root, "profile-1")
+    }
+  ];
+}
+
+function defaultConfig() {
+  const mcDir = path.join(app.getPath("appData"), ".minecraft");
+  return {
+    gameDir: mcDir, // legacy/default base
+    instancesDir: instancesRoot(),
+    javaPath: "java",
+    minRam: "2G",
+    maxRam: "4G",
+    windowWidth: 1280,
+    windowHeight: 720,
+    closeOnLaunch: false,
+    profiles: defaultProfiles(),
+    selectedProfileId: "profile-1",
+    username: "Player",
+    account: null
+  };
+}
+
+function migrateConfig(cfg) {
+  const base = cfg.instancesDir || instancesRoot();
+  cfg.instancesDir = base;
+  if (!Array.isArray(cfg.profiles)) cfg.profiles = defaultProfiles();
+  cfg.profiles = cfg.profiles.map((p, i) => {
+    const id = p.id || `profile-${i + 1}`;
+    return {
+      id,
+      name: p.name || `Profile ${i + 1}`,
+      version: p.version || "1.20.4",
+      type: p.type || "vanilla",
+      modloader: p.modloader || (p.type && p.type !== "vanilla" ? p.type : "none"),
+      icon: p.icon || "🎀",
+      gameDir: p.gameDir || path.join(base, id)
+    };
+  });
+  if (!cfg.selectedProfileId && cfg.profiles[0]) cfg.selectedProfileId = cfg.profiles[0].id;
+  return cfg;
+}
+
+function loadConfig() {
+  try {
+    const p = configPath();
+    if (!fs.existsSync(p)) {
+      const cfg = migrateConfig(defaultConfig());
+      saveConfig(cfg);
+      return cfg;
+    }
+    const raw = fs.readFileSync(p, "utf-8");
+    const parsed = JSON.parse(raw);
+    const merged = { ...defaultConfig(), ...parsed };
+    const cfg = migrateConfig(merged);
+    saveConfig(cfg);
+    return cfg;
+  } catch (_err) {
+    const cfg = migrateConfig(defaultConfig());
+    saveConfig(cfg);
+    return cfg;
+  }
+}
+
+function saveConfig(cfg) {
+  const p = configPath();
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(cfg, null, 2), "utf-8");
+}
+
+module.exports = { loadConfig, saveConfig, defaultConfig, configPath, instancesRoot };

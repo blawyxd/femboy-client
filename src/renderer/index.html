@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Femboy Client</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-bg">
+    <div class="sparkles" aria-hidden="true"></div>
+    <div class="titlebar">
+      <div class="titlebar-left">
+        <span class="logo-heart">🎀</span>
+        <span class="logo-text">Femboy Client</span>
+        <span class="logo-sub">cute. fast. yours.</span>
+      </div>
+      <div class="titlebar-right">
+        <button class="win-btn" id="btn-min" title="Minimize">—</button>
+        <button class="win-btn" id="btn-max" title="Maximize">□</button>
+        <button class="win-btn win-btn-close" id="btn-close" title="Close">×</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="profile-pill" id="account-pill">
+          <div class="avatar" id="account-avatar">🩷</div>
+          <div class="profile-pill-text">
+            <div id="sidebar-username" class="profile-name">Femboy</div>
+            <div id="account-status" class="profile-tag">offline mode</div>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button class="nav-btn active" data-tab="home"><span>🏠</span> Home</button>
+          <button class="nav-btn" data-tab="mods"><span>🧸</span> Modrinth Mods</button>
+          <button class="nav-btn" data-tab="settings"><span>⚙️</span> Settings</button>
+          <button class="nav-btn" data-tab="about"><span>💌</span> About</button>
+        </nav>
+
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">Current Instance</div>
+          <div id="sidebar-profile" class="sidebar-card-main">Profile 1</div>
+          <div id="sidebar-version" class="sidebar-card-sub">1.20.4 • vanilla</div>
+        </div>
+
+        <div class="sidebar-footer">
+          <div class="tiny">Femboy Client</div>
+          <div class="tiny muted" id="update-status">v0.1.0</div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <!-- HOME -->
+        <section class="tab active" id="tab-home">
+          <div class="hero">
+            <div class="hero-left">
+              <div class="hero-badge">✨ femboy edition ✨</div>
+              <h1>Hey cutie, let’s play.</h1>
+              <p class="hero-sub">A soft pink Minecraft launcher with Modrinth mods, profiles, and smooth launches.</p>
+              <div class="hero-actions">
+                <button class="btn-primary" id="btn-launch">🎀 Launch Minecraft</button>
+                <button class="btn-secondary" id="btn-open-game-dir">📁 Open Game Dir</button>
+              </div>
+              <div id="launch-status" class="status-line">Status: cozy and ready.</div>
+              <div class="progress-wrap">
+                <div class="progress-bar"><div id="launch-progress" class="progress-fill" style="width:0%"></div></div>
+                <div id="launch-progress-text" class="progress-text">0%</div>
+              </div>
+            </div>
+            <div class="hero-right">
+              <div class="mascot-card">
+                <div class="mascot-bow">🎀</div>
+                <div class="mascot-face">૮ ˶ᵔ ᵕ ᵔ˶ ა</div>
+                <div class="mascot-text">"be brave, be cute, mine blocks."</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-header">
+            <h2>Instances</h2>
+            <button class="btn-secondary btn-small" id="btn-add-profile">+ New Instance</button>
+          </div>
+          <div id="profiles-list" class="profiles-grid"></div>
+
+          <div class="section-header">
+            <h2>Launch Console</h2>
+            <button class="btn-secondary btn-small" id="btn-clear-log">Clear</button>
+          </div>
+          <div id="log" class="log"></div>
+        </section>
+
+        <!-- MODS -->
+        <section class="tab" id="tab-mods">
+          <div class="section-header">
+            <h2>Modrinth Mods</h2>
+            <div class="muted">Mods install into the selected profile’s folder.</div>
+          </div>
+          <div class="mods-search-row">
+            <input id="mods-query" class="input" placeholder="Search mods... (e.g. sodium, iris, fabric api)" />
+            <select id="mods-loader" class="input input-select">
+              <option value="">Any loader</option>
+              <option value="fabric">Fabric</option>
+              <option value="forge">Forge</option>
+              <option value="quilt">Quilt</option>
+              <option value="neoforge">NeoForge</option>
+            </select>
+            <input id="mods-version" class="input input-small" placeholder="Version (1.20.1)" />
+            <button class="btn-primary" id="btn-mods-search">Search</button>
+          </div>
+          <div id="mods-results" class="mods-results"></div>
+
+          <div class="section-header" style="margin-top:28px;">
+            <h2>Modpacks</h2>
+            <div class="muted">Install a Modrinth modpack into the selected profile’s folder.</div>
+          </div>
+          <div class="mods-search-row">
+            <input id="packs-query" class="input" placeholder="Search modpacks... (e.g. Better MC, Fabulously Optimized)" />
+            <select id="packs-loader" class="input input-select">
+              <option value="">Any loader</option>
+              <option value="fabric">Fabric</option>
+              <option value="forge">Forge</option>
+              <option value="quilt">Quilt</option>
+              <option value="neoforge">NeoForge</option>
+            </select>
+            <input id="packs-version" class="input input-small" placeholder="Version (1.20.1)" />
+            <button class="btn-primary" id="btn-packs-search">Search</button>
+          </div>
+          <div id="packs-results" class="mods-results"></div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="tab" id="tab-settings">
+          <div class="section-header">
+            <h2>Settings</h2>
+            <div class="muted">Make it run just how you like, daddy.</div>
+          </div>
+          <div class="settings-grid">
+            <label class="field">
+              <span>Username (offline / display)</span>
+              <input id="set-username" class="input" />
+            </label>
+            <label class="field">
+              <span>Java Path</span>
+              <div class="field-row">
+                <input id="set-java" class="input" placeholder="java" />
+                <button class="btn-secondary btn-small" id="btn-pick-java">Browse</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Minecraft Game Directory</span>
+              <div class="field-row">
+                <input id="set-gamedir" class="input" />
+                <button class="btn-secondary btn-small" id="btn-pick-gamedir">Browse</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Min RAM</span>
+              <input id="set-minram" class="input" placeholder="2G" />
+            </label>
+            <label class="field">
+              <span>Max RAM</span>
+              <input id="set-maxram" class="input" placeholder="4G" />
+            </label>
+            <label class="field">
+              <span>Window Width</span>
+              <input id="set-width" class="input" type="number" min="800" />
+            </label>
+            <label class="field">
+              <span>Window Height</span>
+              <input id="set-height" class="input" type="number" min="600" />
+            </label>
+            <label class="field field-check">
+              <input id="set-close" type="checkbox" />
+              <span>Close launcher when Minecraft starts</span>
+            </label>
+          </div>
+          <div class="section-header" style="margin-top:28px;">
+            <h2>Microsoft Account</h2>
+            <div class="muted">Sign in to launch online Minecraft.</div>
+          </div>
+          <div class="account-card">
+            <div class="account-left">
+              <div class="account-avatar" id="settings-avatar">🎀</div>
+              <div>
+                <div class="account-name" id="settings-account-name">Not signed in</div>
+                <div class="muted" id="settings-account-detail">Offline mode — you can still test launches with a local name.</div>
+              </div>
+            </div>
+            <div class="account-actions">
+              <button class="btn-primary" id="btn-ms-login">Sign in with Microsoft</button>
+              <button class="btn-secondary" id="btn-ms-logout">Sign out</button>
+            </div>
+          </div>
+
+          <div class="settings-actions">
+            <button class="btn-primary" id="btn-save-settings">Save Settings</button>
+            <button class="btn-secondary" id="btn-reset-settings">Reset Defaults</button>
+          </div>
+        </section>
+
+        <!-- ABOUT -->
+        <section class="tab" id="tab-about">
+          <div class="about-card">
+            <div class="about-bow">🎀</div>
+            <h2>Femboy Client</h2>
+            <p>A cute, pink Minecraft launcher with a Modrinth-style workflow.</p>
+            <p class="muted">Instances, per-folder mods, Modrinth mod/modpack installs, Microsoft sign-in, and launch controls.</p>
+            <p class="muted">Built with Electron + minecraft-launcher-core.</p>
+            <div class="about-badges">
+              <span class="badge">💗 pastel</span>
+              <span class="badge">🧸 modrinth</span>
+              <span class="badge">⚡ fast</span>
+              <span class="badge">🎀 femboy</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <h3 id="modal-title">Add Profile</h3>
+      <div class="settings-grid">
+        <label class="field"><span>Name</span><input id="p-name" class="input" placeholder="Profile name" /></label>
+        <label class="field"><span>Loader</span>
+          <select id="p-type" class="input">
+            <option value="vanilla">Vanilla</option>
+            <option value="fabric">Fabric</option>
+            <option value="forge">Forge</option>
+            <option value="neoforge">NeoForge</option>
+            <option value="quilt">Quilt</option>
+          </select>
+        </label>
+        <label class="field"><span>Minecraft Version</span><select id="p-version" class="input"></select></label>
+        <label class="field"><span>Icon (emoji)</span><input id="p-icon" class="input" placeholder="🎀" /></label>
+      </div>
+      <div class="muted" id="p-version-note" style="margin-top:10px;font-size:12px;"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="modal-cancel">Cancel</button>
+        <button class="btn-primary" id="modal-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
