@@ -139,6 +139,28 @@
     syncSidebar();
   }
 
+  function refreshSkinPreview() {
+    const acc = state.account;
+    const name = acc?.name || state.config?.username || "";
+    const img = $("skin-preview");
+    const nameEl = $("skin-preview-name");
+    const note = $("skin-preview-note");
+    if (nameEl) nameEl.textContent = name || "Player";
+    if (!img) return;
+    if (!name) {
+      img.style.display = "none";
+      img.removeAttribute("src");
+      if (note) note.textContent = "Set a username or sign in to preview a skin.";
+      return;
+    }
+    // mc-heads supports username; works for most public skins
+    const url = `https://mc-heads.net/body/${encodeURIComponent(name)}/220`;
+    img.onload = () => { img.style.display = "block"; };
+    img.onerror = () => { img.style.display = "none"; if (note) note.textContent = "Could not load skin preview (name may not have a public skin)."; };
+    img.src = url;
+    if (note) note.textContent = acc?.type === "microsoft" ? "Showing public skin for your account name." : "Showing public skin by username (offline name).";
+  }
+
   function renderAccount() {
     const acc = state.account;
     const name = acc?.name || state.config?.username || "Femboy";
@@ -156,6 +178,7 @@
       ? `Signed in with Microsoft. UUID: ${acc.uuid || "unknown"}`
       : "Offline mode - you can still test launches with a local name.";
     if (settingsAvatar) settingsAvatar.innerHTML = signedIn ? USER_SVG_SIGNED : USER_SVG;
+    refreshSkinPreview();
   }
 
   function syncSidebar() {
@@ -724,6 +747,20 @@
     };
     $$(".subtab-btn").forEach((btn) => btn.addEventListener("click", () => switchModSubtab(btn.dataset.subtab)));
 
+    // Skins
+    $("btn-skin-refresh").addEventListener("click", refreshSkinPreview);
+    $("btn-skin-open-namemc").addEventListener("click", () => {
+      const name = state.account?.name || state.config?.username || "";
+      api?.shell?.openExternal(name ? `https://namemc.com/profile/${encodeURIComponent(name)}` : "https://namemc.com/minecraft-skins");
+    });
+    $("skin-tool-skindex").addEventListener("click", () => api?.shell?.openExternal("https://www.minecraftskins.com/skin-editor/"));
+    $("skin-tool-novaskin").addEventListener("click", () => api?.shell?.openExternal("https://minecraft.novaskin.me/"));
+    $("skin-tool-namemc").addEventListener("click", () => {
+      const name = state.account?.name || state.config?.username || "";
+      api?.shell?.openExternal(name ? `https://namemc.com/profile/${encodeURIComponent(name)}` : "https://namemc.com/minecraft-skins");
+    });
+    $("skin-tool-mcskins").addEventListener("click", () => api?.shell?.openExternal("https://www.minecraft.net/msaprofile/mygames/editskin"));
+
     $("btn-mods-search").addEventListener("click", () => searchMods(true));
     $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(true); });
     $("mods-loader").addEventListener("change", () => { populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value); searchMods(true); });
@@ -769,8 +806,8 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.7 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.7";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.8 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.8";
     });
   }
 
@@ -805,6 +842,7 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
 
 
 
