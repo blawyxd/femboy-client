@@ -4,8 +4,15 @@
     config: null,
     selectedProfileId: null,
     logs: [],
-    account: null
+    account: null,
+    modsPage: 0,
+    packsPage: 0,
+    modsTotal: null,
+    packsTotal: null,
+    activeModSubtab: "mods"
   };
+
+  const PAGE_SIZE = 24;
 
   const MC_VERSIONS_ALL = [
     "26.4","26.3","26.2","26.1",
@@ -83,8 +90,8 @@
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${tab}`));
     if (tab === "mods" && !state.modsLoaded) {
       state.modsLoaded = true;
-      searchMods();
-      searchPacks();
+      searchMods(true);
+      searchPacks(true);
     }
   }
 
@@ -434,18 +441,41 @@
     }
   }
 
-  async function searchMods() {
+  function updatePager(kind) {
+    const page = kind === "packs" ? state.packsPage : state.modsPage;
+    const total = kind === "packs" ? state.packsTotal : state.modsTotal;
+    const label = $(kind === "packs" ? "packs-page-label" : "mods-page-label");
+    const prev = $(kind === "packs" ? "packs-prev" : "mods-prev");
+    const next = $(kind === "packs" ? "packs-next" : "mods-next");
+    if (label) label.textContent = `Page ${page + 1}`;
+    if (prev) prev.disabled = page <= 0;
+    const hasMore = typeof total === "number" ? ((page + 1) * PAGE_SIZE < total) : true;
+    // if we got fewer than a page, disable next (set after render too)
+    if (next) next.disabled = !hasMore;
+  }
+
+  async function searchMods(resetPage = false) {
+    if (resetPage) state.modsPage = 0;
     const query = $("mods-query").value.trim();
     const loader = $("mods-loader").value;
     const version = $("mods-version").value.trim();
     const results = $("mods-results");
     results.innerHTML = `<div class="muted">Loading mods...</div>`;
+    updatePager("mods");
     try {
-      const data = await api.mods.search({ query, loader, version, limit: 24, index: query ? "relevance" : "downloads" });
+      const offset = state.modsPage * PAGE_SIZE;
+      const data = await api.mods.search({ query, loader, version, limit: PAGE_SIZE, offset, index: query ? "relevance" : "downloads" });
       const hits = data?.hits || [];
+      state.modsTotal = typeof data?.total_hits === "number" ? data.total_hits : null;
       if (!hits.length) {
+        if (state.modsPage > 0) {
+          state.modsPage = Math.max(0, state.modsPage - 1);
+          return searchMods(false);
+        }
         const hasFilters = loader || version;
         results.innerHTML = `<div class="muted">No mods found.${hasFilters ? " Try clearing the loader/version filters, or check the exact name on Modrinth." : " Try another search."}</div>`;
+        updatePager("mods");
+        const next = $("mods-next"); if (next) next.disabled = true;
         return;
       }
       results.innerHTML = "";
@@ -480,8 +510,12 @@
         });
         results.appendChild(card);
       }
+      updatePager("mods");
+      const next = $("mods-next");
+      if (next && hits.length < PAGE_SIZE) next.disabled = true;
     } catch (err) {
       results.innerHTML = `<div class="muted">Search failed: ${escapeHtml(err.message || String(err))}</div>`;
+      const next = $("mods-next"); if (next) next.disabled = true;
     }
   }
 
@@ -511,18 +545,28 @@
     }
   }
 
-  async function searchPacks() {
+  async function searchPacks(resetPage = false) {
+    if (resetPage) state.packsPage = 0;
     const query = $("packs-query").value.trim();
     const loader = $("packs-loader").value;
     const version = $("packs-version").value.trim();
     const results = $("packs-results");
     results.innerHTML = `<div class="muted">Loading modpacks...</div>`;
+    updatePager("packs");
     try {
-      const data = await api.mods.searchPacks({ query, loader, version, limit: 24, index: query ? "relevance" : "downloads" });
+      const offset = state.packsPage * PAGE_SIZE;
+      const data = await api.mods.searchPacks({ query, loader, version, limit: PAGE_SIZE, offset, index: query ? "relevance" : "downloads" });
       const hits = data?.hits || [];
+      state.packsTotal = typeof data?.total_hits === "number" ? data.total_hits : null;
       if (!hits.length) {
+        if (state.packsPage > 0) {
+          state.packsPage = Math.max(0, state.packsPage - 1);
+          return searchPacks(false);
+        }
         const hasFilters = loader || version;
         results.innerHTML = `<div class="muted">No modpacks found.${hasFilters ? " Try clearing the loader/version filters, or check the exact name on Modrinth." : " Try another search."}</div>`;
+        updatePager("packs");
+        const next = $("packs-next"); if (next) next.disabled = true;
         return;
       }
       results.innerHTML = "";
@@ -555,8 +599,12 @@
         });
         results.appendChild(card);
       }
+      updatePager("packs");
+      const next = $("packs-next");
+      if (next && hits.length < PAGE_SIZE) next.disabled = true;
     } catch (err) {
       results.innerHTML = `<div class="muted">Search failed: ${escapeHtml(err.message || String(err))}</div>`;
+      const next = $("packs-next"); if (next) next.disabled = true;
     }
   }
 
@@ -622,6 +670,7 @@
       const p = getSelectedProfile();
       closeInstanceModal();
       switchTab("mods");
+      switchModSubtab("mods");
       if (p) {
         const loader = (p.type && p.type !== "vanilla") ? p.type : "";
         $("mods-loader").value = loader;
@@ -629,7 +678,7 @@
         $("packs-loader").value = loader;
         populateSearchVersionSelect("packs-version", loader, p.version || "");
         if ($("mods-query")) $("mods-query").focus();
-        searchMods();
+        searchMods(true);
       }
     });
     $("inst-edit").addEventListener("click", () => {
@@ -668,14 +717,26 @@
       }
     });
 
-    $("btn-mods-search").addEventListener("click", searchMods);
-    $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(); });
-    $("mods-loader").addEventListener("change", () => { populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value); searchMods(); });
-    $("mods-version").addEventListener("change", () => searchMods());
-    $("btn-packs-search").addEventListener("click", searchPacks);
-    $("packs-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPacks(); });
-    $("packs-loader").addEventListener("change", () => { populateSearchVersionSelect("packs-version", $("packs-loader").value, $("packs-version").value); searchPacks(); });
-    $("packs-version").addEventListener("change", () => searchPacks());
+    const switchModSubtab = (name) => {
+      state.activeModSubtab = name;
+      $$(".subtab-btn").forEach((b) => b.classList.toggle("active", b.dataset.subtab === name));
+      $$(".subtab-panel").forEach((p) => p.classList.toggle("active", p.id === `subtab-${name}`));
+    };
+    $$(".subtab-btn").forEach((btn) => btn.addEventListener("click", () => switchModSubtab(btn.dataset.subtab)));
+
+    $("btn-mods-search").addEventListener("click", () => searchMods(true));
+    $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(true); });
+    $("mods-loader").addEventListener("change", () => { populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value); searchMods(true); });
+    $("mods-version").addEventListener("change", () => searchMods(true));
+    $("mods-prev").addEventListener("click", () => { if (state.modsPage > 0) { state.modsPage--; searchMods(false); } });
+    $("mods-next").addEventListener("click", () => { state.modsPage++; searchMods(false); });
+
+    $("btn-packs-search").addEventListener("click", () => searchPacks(true));
+    $("packs-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPacks(true); });
+    $("packs-loader").addEventListener("change", () => { populateSearchVersionSelect("packs-version", $("packs-loader").value, $("packs-version").value); searchPacks(true); });
+    $("packs-version").addEventListener("change", () => searchPacks(true));
+    $("packs-prev").addEventListener("click", () => { if (state.packsPage > 0) { state.packsPage--; searchPacks(false); } });
+    $("packs-next").addEventListener("click", () => { state.packsPage++; searchPacks(false); });
 
     api?.launch.onStatus((msg) => { setStatus(msg); log(msg); });
     api?.launch.onProgress((p) => {
@@ -708,8 +769,8 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.5 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.5";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.6 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.6";
     });
   }
 
@@ -744,6 +805,11 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+
+
+
+
 
 
 

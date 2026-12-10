@@ -1,6 +1,6 @@
 {
   "name": "femboy-client",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Femboy Client - a cute Minecraft launcher with Modrinth mod support.",
   "main": "src/main/main.js",
   "author": "killywilliy",

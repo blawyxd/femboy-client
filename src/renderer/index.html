@@ -66,7 +66,7 @@
 
         <div class="sidebar-footer">
           <div class="tiny">Femboy Client</div>
-          <div class="tiny muted" id="update-status">v0.1.5</div>
+          <div class="tiny muted" id="update-status">v0.1.6</div>
         </div>
       </aside>
 
@@ -134,40 +134,58 @@
         <!-- MODS -->
         <section class="tab" id="tab-mods">
           <div class="section-header">
-            <h2>Modrinth Mods</h2>
+            <div>
+              <h2 style="margin-bottom:10px;">Modrinth</h2>
+              <div class="subtabs">
+                <button class="subtab-btn active" data-subtab="mods">Mods</button>
+                <button class="subtab-btn" data-subtab="modpacks">Modpacks</button>
+              </div>
+            </div>
             <div class="muted">Installing into: <span id="mods-target" style="color:#ffd8ee;"></span></div>
           </div>
-          <div class="mods-search-row">
-            <input id="mods-query" class="input" placeholder="Search mods... (e.g. sodium, iris, fabric api)" />
-            <select id="mods-loader" class="input input-select">
-              <option value="">Any loader</option>
-              <option value="fabric">Fabric</option>
-              <option value="forge">Forge</option>
-              <option value="quilt">Quilt</option>
-              <option value="neoforge">NeoForge</option>
-            </select>
-            <select id="mods-version" class="input input-select"><option value="">Any version</option></select>
-            <button class="btn-primary" id="btn-mods-search">Search</button>
-          </div>
-          <div id="mods-results" class="mods-results"></div>
 
-          <div class="section-header" style="margin-top:28px;">
-            <h2>Modpacks</h2>
-            <div class="muted">Modpacks install into the selected instance folder.</div>
+          <div class="subtab-panel active" id="subtab-mods">
+            <div class="mods-search-row">
+              <input id="mods-query" class="input" placeholder="Search mods... (e.g. sodium, iris, fabric api)" />
+              <select id="mods-loader" class="input input-select">
+                <option value="">Any loader</option>
+                <option value="fabric">Fabric</option>
+                <option value="forge">Forge</option>
+                <option value="quilt">Quilt</option>
+                <option value="neoforge">NeoForge</option>
+              </select>
+              <select id="mods-version" class="input input-select"><option value="">Any version</option></select>
+              <button class="btn-primary" id="btn-mods-search">Search</button>
+            </div>
+            <div id="mods-results" class="mods-results"></div>
+            <div class="pager">
+              <button class="btn-secondary btn-small pager-btn" id="mods-prev" aria-label="Previous page">&#8592;</button>
+              <span class="pager-label" id="mods-page-label">Page 1</span>
+              <button class="btn-secondary btn-small pager-btn" id="mods-next" aria-label="Next page">&#8594;</button>
+            </div>
           </div>
-          <div class="mods-search-row">
-            <input id="packs-query" class="input" placeholder="Search modpacks... (e.g. Better MC, Fabulously Optimized)" />
-            <select id="packs-loader" class="input input-select">
-              <option value="">Any loader</option>
-              <option value="fabric">Fabric</option>
-              <option value="forge">Forge</option>
-              <option value="quilt">Quilt</option>
-              <option value="neoforge">NeoForge</option>
-            </select>
-            <select id="packs-version" class="input input-select"><option value="">Any version</option></select>
-            <button class="btn-primary" id="btn-packs-search">Search</button>
+
+          <div class="subtab-panel" id="subtab-modpacks">
+            <div class="muted" style="margin-bottom:12px;">Modpacks install into the selected instance folder.</div>
+            <div class="mods-search-row">
+              <input id="packs-query" class="input" placeholder="Search modpacks... (e.g. Better MC, Fabulously Optimized)" />
+              <select id="packs-loader" class="input input-select">
+                <option value="">Any loader</option>
+                <option value="fabric">Fabric</option>
+                <option value="forge">Forge</option>
+                <option value="quilt">Quilt</option>
+                <option value="neoforge">NeoForge</option>
+              </select>
+              <select id="packs-version" class="input input-select"><option value="">Any version</option></select>
+              <button class="btn-primary" id="btn-packs-search">Search</button>
+            </div>
+            <div id="packs-results" class="mods-results"></div>
+            <div class="pager">
+              <button class="btn-secondary btn-small pager-btn" id="packs-prev" aria-label="Previous page">&#8592;</button>
+              <span class="pager-label" id="packs-page-label">Page 1</span>
+              <button class="btn-secondary btn-small pager-btn" id="packs-next" aria-label="Next page">&#8594;</button>
+            </div>
           </div>
-          <div id="packs-results" class="mods-results"></div>
         </section>
 
         <!-- SETTINGS -->
@@ -340,6 +358,7 @@
   <script src="./app.js"></script>
 </body>
 </html>
+
 
 
 
