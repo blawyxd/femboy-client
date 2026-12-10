@@ -29,7 +29,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "YOUR_GITHUB_OWNER",
+        "owner": "blawyxd",
         "repo": "femboy-client"
       }
     ],
