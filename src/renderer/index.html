@@ -8,24 +8,31 @@
 </head>
 <body>
   <div class="app-bg">
+    <div class="bg-orb orb-a" aria-hidden="true"></div>
+    <div class="bg-orb orb-b" aria-hidden="true"></div>
+    <div class="bg-orb orb-c" aria-hidden="true"></div>
     <div class="sparkles" aria-hidden="true"></div>
     <div class="titlebar">
       <div class="titlebar-left">
-        <span class="logo-heart">🎀</span>
+        <span class="logo-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 4c1.2-2.2 4.5-2.5 6.2-.7 1.7 1.8 1.4 4.7-.6 6.7L12 16 6.4 10c-2-2-2.3-4.9-.6-6.7C7.5 1.5 10.8 1.8 12 4Z" fill="#ff9fd3"/><path d="M7 14.5 12 20l5-5.5" stroke="#ffd6ea" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </span>
         <span class="logo-text">Femboy Client</span>
-        <span class="logo-sub">cute. fast. yours.</span>
+        <span class="logo-sub">your cozy launcher</span>
       </div>
       <div class="titlebar-right">
-        <button class="win-btn" id="btn-min" title="Minimize">—</button>
-        <button class="win-btn" id="btn-max" title="Maximize">□</button>
-        <button class="win-btn win-btn-close" id="btn-close" title="Close">×</button>
+        <button class="win-btn" id="btn-min" title="Minimize">&#x2013;</button>
+        <button class="win-btn" id="btn-max" title="Maximize">&#x25A1;</button>
+        <button class="win-btn win-btn-close" id="btn-close" title="Close">&#x2715;</button>
       </div>
     </div>
 
     <div class="layout">
       <aside class="sidebar">
         <div class="profile-pill" id="account-pill">
-          <div class="avatar" id="account-avatar">🩷</div>
+          <div class="avatar" id="account-avatar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="#3a1028" fill-opacity=".35" stroke="#3a1028" stroke-width="1.2"/><path d="M5.5 19c0-3.2 2.8-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke="#3a1028" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </div>
           <div class="profile-pill-text">
             <div id="sidebar-username" class="profile-name">Femboy</div>
             <div id="account-status" class="profile-tag">offline mode</div>
@@ -33,21 +40,33 @@
         </div>
 
         <nav class="nav">
-          <button class="nav-btn active" data-tab="home"><span>🏠</span> Home</button>
-          <button class="nav-btn" data-tab="mods"><span>🧸</span> Modrinth Mods</button>
-          <button class="nav-btn" data-tab="settings"><span>⚙️</span> Settings</button>
-          <button class="nav-btn" data-tab="about"><span>💌</span> About</button>
+          <button class="nav-btn active" data-tab="home">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-4.5h-5V21H5a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+            <span>Home</span>
+          </button>
+          <button class="nav-btn" data-tab="mods">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M7 7h10v10H7z" stroke="currentColor" stroke-width="1.5" rx="2"/></svg></span>
+            <span>Modrinth Mods</span>
+          </button>
+          <button class="nav-btn" data-tab="settings">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.5"/><path d="M4 12a2 2 0 0 0 .4 1.2l-.9 1.7 1.6 2.8 2-.4c.3.3.8.6 1.2.8l.4 2h3.2l.4-2c.4-.2.9-.5 1.2-.8l2 .4 1.6-2.8-.9-1.7c.2-.4.3-.8.4-1.2s-.2-.8-.4-1.2l.9-1.7-1.6-2.8-2 .4c-.3-.3-.8-.6-1.2-.8l-.4-2h-3.2l-.4 2c-.4.2-.9.5-1.2.8l-2-.4-1.6 2.8.9 1.7A2 2 0 0 0 4 12Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
+            <span>Settings</span>
+          </button>
+          <button class="nav-btn" data-tab="about">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5"/><path d="M12 10.5V16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="7.8" r=".8" fill="currentColor"/></svg></span>
+            <span>About</span>
+          </button>
         </nav>
 
         <div class="sidebar-card">
           <div class="sidebar-card-title">Current Instance</div>
           <div id="sidebar-profile" class="sidebar-card-main">Profile 1</div>
-          <div id="sidebar-version" class="sidebar-card-sub">1.20.4 • vanilla</div>
+          <div id="sidebar-version" class="sidebar-card-sub">1.20.4 / vanilla</div>
         </div>
 
         <div class="sidebar-footer">
           <div class="tiny">Femboy Client</div>
-          <div class="tiny muted" id="update-status">v0.1.1</div>
+          <div class="tiny muted" id="update-status">v0.1.2</div>
         </div>
       </aside>
 
@@ -56,14 +75,20 @@
         <section class="tab active" id="tab-home">
           <div class="hero">
             <div class="hero-left">
-              <div class="hero-badge">✨ femboy edition ✨</div>
-              <h1>Hey cutie, let’s play.</h1>
-              <p class="hero-sub">A soft pink Minecraft launcher with Modrinth mods, profiles, and smooth launches.</p>
+              <div class="hero-badge"><span class="badge-dot"></span>femboy edition</div>
+              <h1>Ready when you are.</h1>
+              <p class="hero-sub">A soft pink Minecraft launcher with Modrinth mods, instances, and smooth launches.</p>
               <div class="hero-actions">
-                <button class="btn-primary" id="btn-launch">🎀 Launch Minecraft</button>
-                <button class="btn-secondary" id="btn-open-game-dir">📁 Open Game Dir</button>
+                <button class="btn-primary" id="btn-launch">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 6.5v11l9-5.5L8 6.5Z" fill="currentColor"/></svg>
+                  <span>Launch Minecraft</span>
+                </button>
+                <button class="btn-secondary" id="btn-open-game-dir">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l1.2 1.5H18.5A1.5 1.5 0 0 1 20 9v7.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-9Z" stroke="currentColor" stroke-width="1.5"/></svg>
+                  <span>Open Game Dir</span>
+                </button>
               </div>
-              <div id="launch-status" class="status-line">Status: cozy and ready.</div>
+              <div id="launch-status" class="status-line">Status: Ready when you are.</div>
               <div class="progress-wrap">
                 <div class="progress-bar"><div id="launch-progress" class="progress-fill" style="width:0%"></div></div>
                 <div id="launch-progress-text" class="progress-text">0%</div>
@@ -71,9 +96,24 @@
             </div>
             <div class="hero-right">
               <div class="mascot-card">
-                <div class="mascot-bow">🎀</div>
-                <div class="mascot-face">૮ ˶ᵔ ᵕ ᵔ˶ ა</div>
-                <div class="mascot-text">"be brave, be cute, mine blocks."</div>
+                <div class="mascot-orbit" aria-hidden="true"></div>
+                <div class="mascot-mark" aria-hidden="true">
+                  <svg viewBox="0 0 120 120" width="120" height="120" fill="none">
+                    <defs>
+                      <linearGradient id="bowG" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#ffb4da"/>
+                        <stop offset="100%" stop-color="#ff7fc2"/>
+                      </linearGradient>
+                    </defs>
+                    <circle cx="60" cy="64" r="34" fill="#2a182c" stroke="#ff9fd3" stroke-width="1.5"/>
+                    <path d="M34 52c6-10 18-16 30-15 10 1 20 7 25 16" stroke="#ffd6ea" stroke-width="1.4" stroke-linecap="round"/>
+                    <path d="M60 28c3-8 13-10 18-5 5 5 4 13-2 18l-16 14-16-14c-6-5-7-13-2-18 5-5 15-3 18 5Z" fill="url(#bowG)"/>
+                    <circle cx="60" cy="39" r="5" fill="#ffe7f3"/>
+                    <path d="M47 68c2.5 2.5 5 2.5 7.5 0M65.5 68c2.5 2.5 5 2.5 7.5 0" stroke="#ffd6ea" stroke-width="1.6" stroke-linecap="round"/>
+                    <path d="M56 79c2.5 2 5.5 2 8 0" stroke="#ffb4da" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="mascot-text">"soft vibes, smooth launches."</div>
               </div>
             </div>
           </div>
@@ -134,7 +174,7 @@
         <section class="tab" id="tab-settings">
           <div class="section-header">
             <h2>Settings</h2>
-            <div class="muted">Make it run just how you like, daddy.</div>
+            <div class="muted">Configure Java, memory, and launch options.</div>
           </div>
           <div class="settings-grid">
             <label class="field">
@@ -155,13 +195,21 @@
                 <button class="btn-secondary btn-small" id="btn-pick-gamedir">Browse</button>
               </div>
             </label>
-            <label class="field">
-              <span>Min RAM</span>
-              <input id="set-minram" class="input" placeholder="2G" />
-            </label>
-            <label class="field">
-              <span>Max RAM</span>
-              <input id="set-maxram" class="input" placeholder="4G" />
+            <label class="field field-full">
+              <span>RAM Allocation: <strong id="ram-value-label">4 GB</strong></span>
+              <div class="ram-row">
+                <input id="set-maxram" class="ram-slider" type="range" min="2" max="16" step="1" value="4" />
+              </div>
+              <div class="ram-presets">
+                <button type="button" class="mini-btn ram-preset" data-ram="2">2 GB</button>
+                <button type="button" class="mini-btn ram-preset" data-ram="4">4 GB</button>
+                <button type="button" class="mini-btn ram-preset" data-ram="6">6 GB</button>
+                <button type="button" class="mini-btn ram-preset" data-ram="8">8 GB</button>
+                <button type="button" class="mini-btn ram-preset" data-ram="12">12 GB</button>
+                <button type="button" class="mini-btn ram-preset" data-ram="16">16 GB</button>
+              </div>
+              <div class="muted" style="font-size:12px;margin-top:6px;">Minimum RAM is set automatically.</div>
+              <input id="set-minram" type="hidden" value="2G" />
             </label>
             <label class="field">
               <span>Window Width</span>
@@ -182,10 +230,12 @@
           </div>
           <div class="account-card">
             <div class="account-left">
-              <div class="account-avatar" id="settings-avatar">🎀</div>
+              <div class="account-avatar" id="settings-avatar">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="#3a1028" fill-opacity=".35" stroke="#3a1028" stroke-width="1.2"/><path d="M5.5 19c0-3.2 2.8-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke="#3a1028" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </div>
               <div>
                 <div class="account-name" id="settings-account-name">Not signed in</div>
-                <div class="muted" id="settings-account-detail">Offline mode — you can still test launches with a local name.</div>
+                <div class="muted" id="settings-account-detail">Offline mode - you can still test launches with a local name.</div>
               </div>
             </div>
             <div class="account-actions">
@@ -203,16 +253,18 @@
         <!-- ABOUT -->
         <section class="tab" id="tab-about">
           <div class="about-card">
-            <div class="about-bow">🎀</div>
+            <div class="about-mark" aria-hidden="true">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><path d="M12 4c1.2-2.2 4.5-2.5 6.2-.7 1.7 1.8 1.4 4.7-.6 6.7L12 16 6.4 10c-2-2-2.3-4.9-.6-6.7C7.5 1.5 10.8 1.8 12 4Z" fill="#ff9fd3"/><path d="M7 14.5 12 20l5-5.5" stroke="#ffd6ea" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </div>
             <h2>Femboy Client</h2>
             <p>A cute, pink Minecraft launcher with a Modrinth-style workflow.</p>
             <p class="muted">Instances, per-folder mods, Modrinth mod/modpack installs, Microsoft sign-in, and launch controls.</p>
             <p class="muted">Built with Electron + minecraft-launcher-core.</p>
             <div class="about-badges">
-              <span class="badge">💗 pastel</span>
-              <span class="badge">🧸 modrinth</span>
-              <span class="badge">⚡ fast</span>
-              <span class="badge">🎀 femboy</span>
+              <span class="badge">Pastel UI</span>
+              <span class="badge">Modrinth</span>
+              <span class="badge">Fast Launch</span>
+              <span class="badge">Instance Folders</span>
             </div>
           </div>
         </section>
@@ -235,7 +287,7 @@
           </select>
         </label>
         <label class="field"><span>Minecraft Version</span><select id="p-version" class="input"></select></label>
-        <label class="field"><span>Icon (emoji)</span><input id="p-icon" class="input" placeholder="🎀" /></label>
+        <label class="field"><span>Icon (short text)</span><input id="p-icon" class="input" placeholder="FC" maxlength="4" /></label>
       </div>
       <div class="muted" id="p-version-note" style="margin-top:10px;font-size:12px;"></div>
       <div class="modal-actions">
@@ -245,6 +297,50 @@
     </div>
   </div>
 
+  <div id="instance-modal" class="modal hidden">
+    <div class="modal-card modal-card-wide">
+      <div class="instance-modal-head">
+        <div>
+          <h3 id="inst-title" style="margin:0;">Instance</h3>
+          <div class="muted" id="inst-sub" style="margin-top:6px;"></div>
+        </div>
+        <button class="btn-secondary btn-small" id="inst-close">Close</button>
+      </div>
+
+      <div class="instance-path-row">
+        <span class="muted">Folder:</span>
+        <span id="inst-path" class="instance-path"></span>
+      </div>
+
+      <div class="instance-actions">
+        <button class="btn-secondary btn-small" id="inst-open-folder">Open Folder</button>
+        <button class="btn-secondary btn-small" id="inst-open-mods">Mods Folder</button>
+        <button class="btn-secondary btn-small" id="inst-open-resourcepacks">Resource Packs</button>
+        <button class="btn-secondary btn-small" id="inst-open-shaderpacks">Shaderpacks</button>
+        <button class="btn-secondary btn-small" id="inst-open-screenshots">Screenshots</button>
+        <button class="btn-primary btn-small" id="inst-find-mods">Find Mods</button>
+      </div>
+
+      <div class="section-header" style="margin:18px 0 10px 0;">
+        <h2 style="font-size:18px;margin:0;">Installed mods</h2>
+        <button class="btn-secondary btn-small" id="inst-refresh-mods">Refresh</button>
+      </div>
+      <div id="inst-mods-list" class="instance-mods-list"></div>
+
+      <div class="modal-actions" style="justify-content:space-between;">
+        <button class="mini-btn danger" id="inst-delete">Delete Instance</button>
+        <div style="display:flex;gap:10px;">
+          <button class="btn-secondary" id="inst-edit">Edit</button>
+          <button class="btn-primary" id="inst-select">Select &amp; Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
 </body>
 </html>
+
+
+
+

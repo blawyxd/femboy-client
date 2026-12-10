@@ -1,6 +1,10 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
+
+if (process.platform === "win32") {
+  app.setAppUserModelId("dev.femboy.client");
+}
 const { launchMinecraft, cancelLaunch } = require("./launcher");
 const { searchMods, searchModpacks, getProjectVersions, downloadMod, installModpack } = require("./modrinth");
 const { loadConfig, saveConfig, defaultConfig } = require("./config");
@@ -10,6 +14,15 @@ const { setupAutoUpdater } = require("./updater");
 let mainWindow = null;
 let activeLaunch = null;
 let updater = null;
+
+function getIconPath() {
+  const name = process.platform === "win32" ? "icon.ico" : "icon.png";
+  if (app.isPackaged) {
+    const packaged = path.join(process.resourcesPath, "assets", name);
+    if (fs.existsSync(packaged)) return packaged;
+  }
+  return path.join(__dirname, "..", "renderer", "assets", name);
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -21,7 +34,7 @@ function createWindow() {
     transparent: false,
     backgroundColor: "#1a121a",
     title: "Femboy Client",
-    icon: path.join(__dirname, "..", "renderer", "assets", "icon.png"),
+    icon: getIconPath(),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -74,6 +87,44 @@ ipcMain.handle("config:set", async (_e, patch) => {
 ipcMain.handle("config:reset", async () => {
   saveConfig(defaultConfig());
   return defaultConfig();
+});
+
+// Files / folders (instance management)
+ipcMain.handle("files:listDir", async (_e, dirPath) => {
+  try {
+    if (typeof dirPath !== "string" || !dirPath.trim()) return { ok: false, message: "No path.", items: [] };
+    if (!fs.existsSync(dirPath)) return { ok: true, items: [] };
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    const items = entries.map((e) => ({
+      name: e.name,
+      isDir: e.isDirectory(),
+      path: path.join(dirPath, e.name)
+    })).sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1));
+    return { ok: true, items };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err), items: [] };
+  }
+});
+ipcMain.handle("files:delete", async (_e, targetPath) => {
+  try {
+    if (typeof targetPath !== "string" || !targetPath.trim()) return { ok: false, message: "No path." };
+    if (!fs.existsSync(targetPath)) return { ok: false, message: "File not found." };
+    const stat = fs.statSync(targetPath);
+    if (stat.isDirectory()) fs.rmSync(targetPath, { recursive: true, force: true });
+    else fs.unlinkSync(targetPath);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
+});
+ipcMain.handle("files:ensureDir", async (_e, dirPath) => {
+  try {
+    if (typeof dirPath !== "string" || !dirPath.trim()) return { ok: false, message: "No path." };
+    fs.mkdirSync(dirPath, { recursive: true });
+    return { ok: true, path: dirPath };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
 });
 
 // Dialogs / shell
@@ -196,3 +247,6 @@ ipcMain.handle("launch:cancel", async () => {
   activeLaunch = null;
   return { ok: true };
 });
+
+
+

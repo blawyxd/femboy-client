@@ -56,7 +56,7 @@ function migrateConfig(cfg) {
       version: p.version || "1.20.4",
       type: p.type || "vanilla",
       modloader: p.modloader || (p.type && p.type !== "vanilla" ? p.type : "none"),
-      icon: p.icon || "🎀",
+      icon: p.icon || "",
       gameDir: p.gameDir || path.join(base, id)
     };
   });
@@ -92,3 +92,4 @@ function saveConfig(cfg) {
 }
 
 module.exports = { loadConfig, saveConfig, defaultConfig, configPath, instancesRoot };
+

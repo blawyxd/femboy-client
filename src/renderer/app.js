@@ -53,6 +53,17 @@
     return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  function profileIconMarkup(icon, name) {
+    const raw = String(icon || "").trim();
+    // ignore old emoji/junk icons; accept short clean text
+    const clean = raw && /^[A-Za-z0-9 _.-]{1,4}$/.test(raw) ? raw : "";
+    const label = clean || String(name || "FC").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase() || "FC";
+    return `<span>${escapeHtml(label.slice(0, 3))}</span>`;
+  }
+
+  const USER_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="#3a1028" fill-opacity=".35" stroke="#3a1028" stroke-width="1.2"/><path d="M5.5 19c0-3.2 2.8-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke="#3a1028" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+  const USER_SVG_SIGNED = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="#3a1028" fill-opacity=".2" stroke="#3a1028" stroke-width="1.2"/><path d="M5.5 19c0-3.2 2.8-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke="#3a1028" stroke-width="1.2" stroke-linecap="round"/><circle cx="17.5" cy="16.5" r="3.5" fill="#9af0c2"/><path d="M16 16.5l1 1 2-2.2" stroke="#1f5a3a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
   function setStatus(text) {
     const el = $("launch-status");
     if (el) el.textContent = `Status: ${text}`;
@@ -102,9 +113,9 @@
       card.addEventListener("click", (e) => {
         const btn = e.target.closest("button");
         if (btn) return;
-        selectProfile(profile.id);
+        openInstanceModal(profile.id);
       });
-      card.querySelector('[data-action="select"]').addEventListener("click", () => selectProfile(profile.id));
+      card.querySelector('[data-action="select"]').addEventListener("click", () => openInstanceModal(profile.id));
       card.querySelector('[data-action="edit"]').addEventListener("click", () => openModal(profile));
       card.querySelector('[data-action="folder"]').addEventListener("click", async () => {
         if (profile.gameDir && api?.shell?.openPath) await api.shell.openPath(profile.gameDir);
@@ -122,7 +133,7 @@
 
     $("sidebar-username").textContent = name;
     $("account-status").textContent = signedIn ? "microsoft signed in" : "offline mode";
-    $("account-avatar").textContent = signedIn ? "💗" : "🩷";
+    $("account-avatar").innerHTML = signedIn ? USER_SVG_SIGNED : USER_SVG;
 
     const settingsName = $("settings-account-name");
     const settingsDetail = $("settings-account-detail");
@@ -130,15 +141,15 @@
     if (settingsName) settingsName.textContent = signedIn ? acc.name : "Not signed in";
     if (settingsDetail) settingsDetail.textContent = signedIn
       ? `Signed in with Microsoft. UUID: ${acc.uuid || "unknown"}`
-      : "Offline mode — you can still test launches with a local name.";
-    if (settingsAvatar) settingsAvatar.textContent = signedIn ? "🪽" : "🎀";
+      : "Offline mode - you can still test launches with a local name.";
+    if (settingsAvatar) settingsAvatar.innerHTML = signedIn ? USER_SVG_SIGNED : USER_SVG;
   }
 
   function syncSidebar() {
     const p = getSelectedProfile();
     renderAccount();
     $("sidebar-profile").textContent = p ? p.name : "No profile";
-    $("sidebar-version").textContent = p ? `${p.version} • ${p.type || "vanilla"}` : "pick one, cutie";
+    $("sidebar-version").textContent = p ? `${p.version} • ${p.type || "vanilla"}` : "No instance selected";
     const modsTarget = $("mods-target");
     if (modsTarget) modsTarget.textContent = p ? `${p.name} (${p.gameDir || "no folder"})` : "no instance selected";
   }
@@ -155,7 +166,7 @@
   async function deleteProfile(id) {
     if (!state.config) return;
     if ((state.config.profiles || []).length <= 1) {
-      log("Can't delete the last profile, cutie.");
+      log("Can't delete the last instance.");
       return;
     }
     state.config.profiles = state.config.profiles.filter((p) => p.id !== id);
@@ -165,7 +176,7 @@
     }
     await api?.config.set({ profiles: state.config.profiles, selectedProfileId: state.selectedProfileId });
     renderProfiles();
-    log("Profile deleted.");
+    log("Instance deleted.");
   }
 
   function versionsForLoader(loader) {
@@ -190,7 +201,7 @@
 
   function openModal(editProfile = null) {
     state.editingProfileId = editProfile?.id || null;
-    $("modal-title").textContent = editProfile ? "Edit Profile" : "Add Profile";
+    $("modal-title").textContent = editProfile ? "Edit Instance" : "Add Instance";
     $("p-name").value = editProfile?.name || "";
     $("p-type").value = editProfile?.type || "vanilla";
     $("p-icon").value = editProfile?.icon || "";
@@ -205,6 +216,70 @@
     $("p-icon").value = "";
     $("p-type").value = "vanilla";
     populateVersionSelect("vanilla", "1.20.4");
+  }
+
+  async function openInstanceFolder(subdir = "") {
+    const p = getSelectedProfile();
+    if (!p?.gameDir) return;
+    const target = subdir ? `${p.gameDir}\\${subdir}` : p.gameDir;
+    if (api?.files?.ensureDir) await api.files.ensureDir(target);
+    if (api?.shell?.openPath) {
+      const res = await api.shell.openPath(target);
+      if (!res?.ok) log(`Could not open folder: ${res?.message || "unknown error"}`);
+    }
+  }
+
+  async function refreshInstanceMods() {
+    const p = getSelectedProfile();
+    const list = $("inst-mods-list");
+    if (!list) return;
+    if (!p?.gameDir || !api?.files?.listDir) {
+      list.innerHTML = `<div class="instance-empty">No instance folder available.</div>`;
+      return;
+    }
+    const modsDir = `${p.gameDir}\\mods`;
+    const res = await api.files.listDir(modsDir);
+    const items = (res?.items || []).filter((x) => !x.isDir && /\.(jar|jar\.disabled)$/i.test(x.name));
+    if (!items.length) {
+      list.innerHTML = `<div class="instance-empty">No mods installed yet. Use "Find Mods" to add some.</div>`;
+      return;
+    }
+    list.innerHTML = "";
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "instance-mod-item";
+      row.innerHTML = `
+        <div>
+          <div class="instance-mod-name">${escapeHtml(item.name)}</div>
+          <div class="instance-mod-meta">mod file</div>
+        </div>
+        <button class="mini-btn danger" data-del-mod="${escapeHtml(item.path)}">Remove</button>
+      `;
+      row.querySelector("[data-del-mod]").addEventListener("click", async () => {
+        const ok = confirm(`Remove ${item.name}?`);
+        if (!ok) return;
+        const d = await api.files.delete(item.path);
+        if (!d?.ok) log(`Could not remove mod: ${d?.message || "unknown error"}`);
+        else log(`Removed mod: ${item.name}`);
+        refreshInstanceMods();
+      });
+      list.appendChild(row);
+    }
+  }
+
+  async function openInstanceModal(profileId) {
+    if (profileId) await selectProfile(profileId);
+    const p = getSelectedProfile();
+    if (!p) return;
+    $("inst-title").textContent = p.name;
+    $("inst-sub").textContent = `${p.version} / ${p.type || "vanilla"}`;
+    $("inst-path").textContent = p.gameDir || "";
+    $("instance-modal").classList.remove("hidden");
+    await refreshInstanceMods();
+  }
+
+  function closeInstanceModal() {
+    $("instance-modal").classList.add("hidden");
   }
 
   async function saveProfileFromModal() {
@@ -225,7 +300,7 @@
       await api?.config.set({ profiles: state.config.profiles });
       closeModal();
       renderProfiles();
-      log(`Profile updated: ${name}`);
+      log(`Instance updated: ${name}`);
       return;
     }
 
@@ -239,7 +314,25 @@
     await api?.config.set({ profiles: state.config.profiles, selectedProfileId: id, instancesDir: state.config.instancesDir });
     closeModal();
     renderProfiles();
-    log(`Profile added: ${name} (${version}, ${type})`);
+    log(`Instance added: ${name} (${version}, ${type})`);
+  }
+
+  function parseRamGb(value, fallback = 4) {
+    const n = parseInt(String(value || "").replace(/[^0-9]/g, ""), 10);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  }
+
+  function setRamUi(gb) {
+    const clamped = Math.max(2, Math.min(16, Number(gb) || 4));
+    const slider = $("set-maxram");
+    const label = $("ram-value-label");
+    const min = $("set-minram");
+    if (slider) slider.value = String(clamped);
+    if (label) label.textContent = `${clamped} GB`;
+    if (min) min.value = clamped <= 2 ? "1G" : "2G";
+    const pct = ((clamped - 2) / (16 - 2)) * 100;
+    if (slider) slider.style.background = `linear-gradient(90deg, #ff7fc2 0%, #c9a7ff ${pct}%, rgba(255,255,255,0.12) ${pct}%)`;
+    $$(".ram-preset").forEach((btn) => btn.classList.toggle("active", Number(btn.dataset.ram) === clamped));
   }
 
   function fillSettings() {
@@ -247,27 +340,27 @@
     $("set-username").value = c.username || "";
     $("set-java").value = c.javaPath || "java";
     $("set-gamedir").value = c.gameDir || "";
-    $("set-minram").value = c.minRam || "2G";
-    $("set-maxram").value = c.maxRam || "4G";
+    setRamUi(parseRamGb(c.maxRam, 4));
     $("set-width").value = c.windowWidth || 1280;
     $("set-height").value = c.windowHeight || 720;
     $("set-close").checked = !!c.closeOnLaunch;
   }
 
   async function saveSettings() {
+    const maxGb = Math.max(2, Math.min(16, parseRamGb($("set-maxram").value, 4)));
     const patch = {
       username: $("set-username").value.trim() || "Femboy",
       javaPath: $("set-java").value.trim() || "java",
       gameDir: $("set-gamedir").value.trim(),
-      minRam: $("set-minram").value.trim() || "2G",
-      maxRam: $("set-maxram").value.trim() || "4G",
+      minRam: maxGb <= 2 ? "1G" : "2G",
+      maxRam: `${maxGb}G`,
       windowWidth: Number($("set-width").value) || 1280,
       windowHeight: Number($("set-height").value) || 720,
       closeOnLaunch: $("set-close").checked
     };
     state.config = await api.config.set(patch);
     syncSidebar();
-    log("Settings saved. cute and configured.");
+    log("Settings saved.");
   }
 
   async function resetSettings() {
@@ -315,8 +408,8 @@
 
   async function launch() {
     const profile = getSelectedProfile();
-    if (!profile) { log("No profile selected."); return; }
-    setStatus("warming up the launcher...");
+    if (!profile) { log("No instance selected."); return; }
+    setStatus("Preparing launch...");
     setProgress(0, "0%");
     log(`Launching ${profile.name} (${profile.version})...`);
     const res = await api.launch.start(profile);
@@ -336,7 +429,7 @@
       const data = await api.mods.search({ query, loader, version, limit: 24 });
       const hits = data?.hits || [];
       if (!hits.length) {
-        results.innerHTML = `<div class="muted">No mods found. try another search, cutie.</div>`;
+        results.innerHTML = `<div class="muted">No mods found. Try another search.</div>`;
         return;
       }
       results.innerHTML = "";
@@ -345,7 +438,7 @@
         card.className = "mod-card";
         const icon = mod.icon_url
           ? `<img src="${escapeHtml(mod.icon_url)}" alt="" />`
-          : "🧸";
+          : `<span>${escapeHtml((mod.title || "M").slice(0,2).toUpperCase())}</span>`;
         card.innerHTML = `
           <div class="mod-top">
             <div class="mod-icon">${icon}</div>
@@ -356,8 +449,8 @@
           </div>
           <div class="mod-desc">${escapeHtml(mod.description || "No description.")}</div>
           <div class="mod-meta">
-            <span>⬇ ${Number(mod.downloads || 0).toLocaleString()}</span>
-            <span>❤ ${Number(mod.follows || 0).toLocaleString()}</span>
+            <span>${Number(mod.downloads || 0).toLocaleString()} downloads</span>
+            <span>${Number(mod.follows || 0).toLocaleString()} follows</span>
             <span>${escapeHtml(mod.project_type || "mod")}</span>
           </div>
           <div class="mod-actions">
@@ -378,7 +471,7 @@
 
   async function installMod(mod) {
     const profile = getSelectedProfile();
-    if (!profile) { log("Pick a profile first."); return; }
+    if (!profile) { log("Select an instance first."); return; }
     log(`Installing ${mod.title} for ${profile.name}...`);
     setStatus(`installing ${mod.title}...`);
     try {
@@ -419,7 +512,7 @@
       for (const pack of hits) {
         const card = document.createElement("div");
         card.className = "mod-card";
-        const icon = pack.icon_url ? `<img src="${escapeHtml(pack.icon_url)}" alt="" />` : "📦";
+        const icon = pack.icon_url ? `<img src="${escapeHtml(pack.icon_url)}" alt="" />` : `<span>${escapeHtml((pack.title || "P").slice(0,2).toUpperCase())}</span>`;
         card.innerHTML = `
           <div class="mod-top">
             <div class="mod-icon">${icon}</div>
@@ -430,8 +523,8 @@
           </div>
           <div class="mod-desc">${escapeHtml(pack.description || "No description.")}</div>
           <div class="mod-meta">
-            <span>⬇ ${Number(pack.downloads || 0).toLocaleString()}</span>
-            <span>❤ ${Number(pack.follows || 0).toLocaleString()}</span>
+            <span>${Number(pack.downloads || 0).toLocaleString()} downloads</span>
+            <span>${Number(pack.follows || 0).toLocaleString()} follows</span>
             <span>modpack</span>
           </div>
           <div class="mod-actions">
@@ -452,7 +545,7 @@
 
   async function installPack(pack) {
     const profile = getSelectedProfile();
-    if (!profile) { log("Pick a profile first."); return; }
+    if (!profile) { log("Select an instance first."); return; }
     log(`Installing modpack ${pack.title} into ${profile.name}...`);
     setStatus(`installing modpack ${pack.title}...`);
     try {
@@ -496,6 +589,35 @@
 
     $("btn-save-settings").addEventListener("click", saveSettings);
     $("btn-reset-settings").addEventListener("click", resetSettings);
+    $("set-maxram").addEventListener("input", (e) => setRamUi(e.target.value));
+    $$(".ram-preset").forEach((btn) => btn.addEventListener("click", () => setRamUi(btn.dataset.ram)));
+
+    // Instance modal
+    $("inst-close").addEventListener("click", closeInstanceModal);
+    $("inst-select").addEventListener("click", closeInstanceModal);
+    $("inst-open-folder").addEventListener("click", () => openInstanceFolder(""));
+    $("inst-open-mods").addEventListener("click", () => openInstanceFolder("mods"));
+    $("inst-open-resourcepacks").addEventListener("click", () => openInstanceFolder("resourcepacks"));
+    $("inst-open-shaderpacks").addEventListener("click", () => openInstanceFolder("shaderpacks"));
+    $("inst-open-screenshots").addEventListener("click", () => openInstanceFolder("screenshots"));
+    $("inst-refresh-mods").addEventListener("click", refreshInstanceMods);
+    $("inst-find-mods").addEventListener("click", () => { closeInstanceModal(); switchTab("mods"); });
+    $("inst-edit").addEventListener("click", () => {
+      const p = getSelectedProfile();
+      closeInstanceModal();
+      if (p) openModal(p);
+    });
+    $("inst-delete").addEventListener("click", async () => {
+      const p = getSelectedProfile();
+      if (!p) return;
+      const ok = confirm(`Delete instance "${p.name}"? This removes it from the launcher (files stay on disk).`);
+      if (!ok) return;
+      await deleteProfile(p.id);
+      closeInstanceModal();
+    });
+    $("instance-modal").addEventListener("click", (e) => {
+      if (e.target.id === "instance-modal") closeInstanceModal();
+    });
     $("btn-ms-login").addEventListener("click", loginMicrosoft);
     $("btn-ms-logout").addEventListener("click", logoutMicrosoft);
     $("btn-pick-java").addEventListener("click", async () => {
@@ -552,8 +674,8 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.1 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.1";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.2 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.2";
     });
   }
 
@@ -581,8 +703,17 @@
     fillSettings();
     renderProfiles();
     await refreshAccount();
-    log("Femboy Client ready. pick a profile and hit launch.");
+    log("Femboy Client ready.");
   }
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+
+
+
+
+
+
+
+

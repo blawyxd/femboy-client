@@ -26,6 +26,11 @@ contextBridge.exposeInMainWorld("femboy", {
     openExternal: (url) => ipcRenderer.invoke("shell:openExternal", url),
     openPath: (targetPath) => ipcRenderer.invoke("shell:openPath", targetPath)
   },
+  files: {
+    listDir: (dirPath) => ipcRenderer.invoke("files:listDir", dirPath),
+    delete: (targetPath) => ipcRenderer.invoke("files:delete", targetPath),
+    ensureDir: (dirPath) => ipcRenderer.invoke("files:ensureDir", dirPath)
+  },
   mods: {
     search: (args) => ipcRenderer.invoke("mods:search", args),
     searchPacks: (args) => ipcRenderer.invoke("modpacks:search", args),
@@ -53,3 +58,4 @@ contextBridge.exposeInMainWorld("femboy", {
     onError: (handler) => on("launch:error", handler)
   }
 });
+
