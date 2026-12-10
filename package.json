@@ -64,7 +64,7 @@
           ]
         }
       ],
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "artifactName": "Femboy-Client-${version}-${arch}.${ext}"
     },
     "nsis": {
