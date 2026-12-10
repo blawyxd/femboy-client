@@ -199,6 +199,15 @@
     if (note) note.textContent = `Showing ${versions.length} versions for ${loader}.`;
   }
 
+  function populateSearchVersionSelect(selectId, loader, selected = "") {
+    const sel = $(selectId);
+    if (!sel) return;
+    const versions = loader ? (versionsForLoader(loader) || MC_VERSIONS_ALL) : MC_VERSIONS_ALL;
+    sel.innerHTML = `<option value="">Any version</option>` + versions.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+    if (selected && versions.includes(selected)) sel.value = selected;
+    else sel.value = "";
+  }
+
   function openModal(editProfile = null) {
     state.editingProfileId = editProfile?.id || null;
     $("modal-title").textContent = editProfile ? "Edit Instance" : "Add Instance";
@@ -601,7 +610,20 @@
     $("inst-open-shaderpacks").addEventListener("click", () => openInstanceFolder("shaderpacks"));
     $("inst-open-screenshots").addEventListener("click", () => openInstanceFolder("screenshots"));
     $("inst-refresh-mods").addEventListener("click", refreshInstanceMods);
-    $("inst-find-mods").addEventListener("click", () => { closeInstanceModal(); switchTab("mods"); });
+    $("inst-find-mods").addEventListener("click", () => {
+      const p = getSelectedProfile();
+      closeInstanceModal();
+      switchTab("mods");
+      if (p) {
+        const loader = (p.type && p.type !== "vanilla") ? p.type : "";
+        $("mods-loader").value = loader;
+        populateSearchVersionSelect("mods-version", loader, p.version || "");
+        $("packs-loader").value = loader;
+        populateSearchVersionSelect("packs-version", loader, p.version || "");
+        if ($("mods-query")) $("mods-query").focus();
+        searchMods();
+      }
+    });
     $("inst-edit").addEventListener("click", () => {
       const p = getSelectedProfile();
       closeInstanceModal();
@@ -640,8 +662,10 @@
 
     $("btn-mods-search").addEventListener("click", searchMods);
     $("mods-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchMods(); });
+    $("mods-loader").addEventListener("change", () => populateSearchVersionSelect("mods-version", $("mods-loader").value, $("mods-version").value));
     $("btn-packs-search").addEventListener("click", searchPacks);
     $("packs-query").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPacks(); });
+    $("packs-loader").addEventListener("change", () => populateSearchVersionSelect("packs-version", $("packs-loader").value, $("packs-version").value));
 
     api?.launch.onStatus((msg) => { setStatus(msg); log(msg); });
     api?.launch.onProgress((p) => {
@@ -674,13 +698,15 @@
       else if (p?.status === "available") el.textContent = `update ${p.version || ""} available`;
       else if (p?.status === "downloading") el.textContent = `downloading update ${p.percent || 0}%`;
       else if (p?.status === "downloaded") { el.textContent = `update ${p.version || ""} ready (restart)`; log(`Update ${p.version || ""} downloaded. Restart to install.`); }
-      else if (p?.status === "up-to-date") el.textContent = "v0.1.2 • up to date";
-      else if (p?.status === "error") el.textContent = "v0.1.2";
+      else if (p?.status === "up-to-date") el.textContent = "v0.1.3 • up to date";
+      else if (p?.status === "error") el.textContent = "v0.1.3";
     });
   }
 
   async function init() {
     bindEvents();
+    populateSearchVersionSelect("mods-version", "", "");
+    populateSearchVersionSelect("packs-version", "", "");
     if (!api) {
       log("Running in browser preview mode (Electron API not found).");
       state.config = {
@@ -708,6 +734,10 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+
+
+
 
 
 
