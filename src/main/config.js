@@ -28,6 +28,21 @@ function profileDisplayName(type, version) {
   return `${profileTypeLabel(type)} ${version || "1.20.4"}`;
 }
 
+function profileSlug(name) {
+  const slug = String(name || "")
+    .normalize("NFKD")
+    .replace(/[^\w\s-]+/g, "-")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!slug || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(slug)) {
+    return slug ? `${slug}-instance` : "instance";
+  }
+  return slug;
+}
+
 function isPlaceholderName(name) {
   const value = String(name == null ? "" : name).trim();
   return !value || /^(Profile\s+)?\d+$/i.test(value);
@@ -87,6 +102,23 @@ function migrateConfig(cfg) {
     }
     usedNames.add(name.toLowerCase());
 
+    let gameDir = p.gameDir || path.join(base, id);
+    const baseResolved = path.resolve(base);
+    const gameResolved = path.resolve(gameDir);
+    const gameFolder = path.basename(gameResolved);
+    const managedInstance = path.dirname(gameResolved).toLowerCase() === baseResolved.toLowerCase();
+    if (managedInstance && /^profile-\d+$/i.test(gameFolder) && fs.existsSync(gameResolved)) {
+      const target = path.join(base, profileSlug(name));
+      if (target.toLowerCase() !== gameResolved.toLowerCase() && !fs.existsSync(target)) {
+        try {
+          fs.renameSync(gameResolved, target);
+          gameDir = target;
+        } catch (_err) {
+          /* keep the old folder if Windows has it locked */
+        }
+      }
+    }
+
     return {
       id,
       name,
@@ -94,7 +126,7 @@ function migrateConfig(cfg) {
       type,
       modloader: p.modloader || (type !== "vanilla" ? type : "none"),
       icon: p.icon || "",
-      gameDir: p.gameDir || path.join(base, id)
+      gameDir
     };
   });
   if (!cfg.selectedProfileId && cfg.profiles[0]) cfg.selectedProfileId = cfg.profiles[0].id;

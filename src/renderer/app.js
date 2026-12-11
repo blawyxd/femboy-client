@@ -53,7 +53,7 @@
   function profileSlug(name) {
     const slug = String(name || "")
       .normalize("NFKD")
-      .replace(/[^\w\s-]/g, "")
+      .replace(/[^\w\s-]+/g, "-")
       .trim()
       .toLowerCase()
       .replace(/[\s_]+/g, "-")
