@@ -96,14 +96,9 @@ try {
   fail(`could not clean dist (${err.code || err.message}). close Femboy Client and retry.`);
 }
 
-const builder = path.join(
-  root,
-  "node_modules",
-  ".bin",
-  process.platform === "win32" ? "electron-builder.cmd" : "electron-builder"
-);
-if (!fs.existsSync(builder)) fail("electron-builder is not installed. run npm install.");
-run(builder, ["--win", "--publish", "never"]);
+const builderCli = path.join(root, "node_modules", "electron-builder", "cli.js");
+if (!fs.existsSync(builderCli)) fail("electron-builder is not installed. run npm install.");
+run(process.execPath, [builderCli, "--win", "--publish", "never"]);
 
 const setup = path.join(distDir, `Femboy-Client-Setup-${nextVersion}.exe`);
 const blockmap = `${setup}.blockmap`;
