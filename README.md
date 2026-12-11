@@ -21,6 +21,15 @@ npm run dev
 npm run dist
 ```
 
+`npm run dist` wipes `dist/` first, so old installers never pile up.
+
+## Release (installer + GitHub)
+```bash
+npm run release
+```
+
+Bumps the patch version, rebuilds clean, commits the version bump, pushes, and creates a GitHub release with the installer, portable exe, blockmap, and `latest.yml` for auto-update.
+
 ## Notes
 - This launcher uses offline/local username auth by default (`Authenticator.getAuth(username)`).
 - Microsoft login can be added later via `msmc` (dependency already included).
