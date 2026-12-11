@@ -1186,14 +1186,26 @@
     $("btn-check-updates").addEventListener("click", async () => {
       if (state.updateReady) {
         log("Restarting to install the downloaded update...");
-        api?.updates?.install();
+        try {
+          const r = await api?.updates?.install();
+          if (r && r.ok === false) log(`Install failed: ${r.message || "unknown error"}`);
+        } catch (e) {
+          log(`Install failed: ${e?.message || String(e)}`);
+        }
         return;
       }
       log("Checking for updates...");
       setStatus("checking for updates...");
       try {
         const r = await api?.updates?.check();
-        if (r && r.ok === false) log(`Update check failed: ${r.message || "unknown error"}`);
+        if (r && r.ok === false) {
+          if (r.disabled) {
+            log(`Auto-update off (${r.reason || "unsupported build"}).`);
+            setStatus("auto-update unavailable in this build.");
+          } else {
+            log(`Update check failed: ${r.message || "unknown error"}`);
+          }
+        }
       } catch (e) {
         log(`Update check failed: ${e?.message || String(e)}`);
       }
@@ -1275,6 +1287,24 @@
     if (el) el.textContent = state.appVersion ? `v${state.appVersion}` : "preview build";
   }
 
+  async function paintUpdateState() {
+    if (!api?.updates?.state) return;
+    try {
+      const s = await api.updates.state();
+      if (s?.downloadedVersion) {
+        state.updateReady = true;
+        const el = $("update-status");
+        if (el) el.textContent = `Update ${s.downloadedVersion} ready — installs on exit`;
+        const btn = $("btn-check-updates");
+        if (btn) btn.textContent = "Restart & Install";
+      } else if (s?.disabled) {
+        log(`Auto-update off (${s.reason || "unsupported build"}).`);
+      }
+    } catch (_err) {
+      /* status is best-effort */
+    }
+  }
+
   async function init() {
     bindEvents();
     populateSearchVersionSelect("mods-version", "", "");
@@ -1305,6 +1335,7 @@
     renderBuiltinMods();
     await refreshAccount();
     await paintVersion();
+    await paintUpdateState();
     log("Femboy Client ready.");
   }
 

@@ -298,13 +298,15 @@ ipcMain.handle("app:version", async () => app.getVersion());
 // Updates
 ipcMain.handle("update:check", async () => {
   if (!updater) return { ok: false, message: "Updater not ready." };
-  try { await updater.checkNow(); return { ok: true }; }
-  catch (err) { return { ok: false, message: err?.message || String(err) }; }
+  return updater.checkNow();
 });
 ipcMain.handle("update:install", async () => {
   if (!updater) return { ok: false, message: "Updater not ready." };
-  updater.quitAndInstall();
-  return { ok: true };
+  return updater.quitAndInstall();
+});
+ipcMain.handle("update:state", async () => {
+  if (!updater) return { disabled: true, reason: "updater not ready", downloadedVersion: null, lastStatus: { status: "idle" } };
+  return updater.getState();
 });
 
 // Launch

@@ -1,35 +1,135 @@
+const { app } = require("electron");
 const { autoUpdater } = require("electron-updater");
 
-function setupAutoUpdater(send) {
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+const STARTUP_DELAY_MS = 4000;
+const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
+// electron-builder's portable runtime sets this; portable exes cannot self-update.
+function isPortableBuild() {
+  return Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+}
+
+function setupAutoUpdater(send) {
   const forward = (status, extra = {}) => send("update:status", { status, ...extra });
 
-  autoUpdater.on("checking-for-update", () => forward("checking"));
-  autoUpdater.on("update-available", (info) => forward("available", { version: info?.version || null }));
-  autoUpdater.on("update-not-available", () => forward("up-to-date"));
-  autoUpdater.on("download-progress", (p) => forward("downloading", {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoRunAppAfterInstall = true;
+  autoUpdater.allowPrerelease = false;
+
+  autoUpdater.logger = {
+    info: (m) => forward("log", { message: String(m) }),
+    warn: (m) => forward("log", { message: String(m) }),
+    error: (m) => forward("log", { message: String(m) }),
+    debug: () => {}
+  };
+
+  let disposed = false;
+  let downloadedVersion = null;
+  let inFlight = null;
+  let startupTimer = null;
+  let timer = null;
+  let lastStatus = { status: "idle" };
+
+  const emit = (status, extra = {}) => {
+    lastStatus = { status, ...extra };
+    forward(status, extra);
+  };
+
+  autoUpdater.on("checking-for-update", () => emit("checking"));
+  autoUpdater.on("update-available", (info) => emit("available", { version: info?.version || null }));
+  autoUpdater.on("update-not-available", () => emit("up-to-date"));
+  autoUpdater.on("download-progress", (p) => emit("downloading", {
     percent: Math.round(p?.percent || 0),
     transferred: p?.transferred || 0,
     total: p?.total || 0
   }));
-  autoUpdater.on("update-downloaded", (info) => forward("downloaded", { version: info?.version || null }));
-  autoUpdater.on("error", (err) => forward("error", { message: err?.message || String(err) }));
+  autoUpdater.on("update-downloaded", (info) => {
+    downloadedVersion = info?.version || null;
+    emit("downloaded", { version: downloadedVersion });
+  });
+  autoUpdater.on("error", (err) => emit("error", { message: err?.message || String(err) }));
 
-  // Fire and forget; failures are surfaced via event.
-  setTimeout(() => {
-    autoUpdater.checkForUpdates().catch((err) => {
-      forward("error", { message: err?.message || String(err) });
-    });
-  }, 3000);
+  const disabledReason = !app.isPackaged
+    ? "dev build"
+    : isPortableBuild()
+      ? "portable build"
+      : null;
+
+  function check(reason = "manual") {
+    if (disposed) {
+      return Promise.resolve({ ok: false, message: "Updater disposed." });
+    }
+    if (disabledReason) {
+      emit("disabled", { reason: disabledReason });
+      return Promise.resolve({
+        ok: false,
+        disabled: true,
+        reason: disabledReason,
+        message: `Auto-update disabled (${disabledReason}).`
+      });
+    }
+    if (inFlight) return inFlight;
+
+    inFlight = Promise.resolve()
+      .then(() => autoUpdater.checkForUpdates())
+      .then((result) => ({ ok: true, version: result?.updateInfo?.version || null }))
+      .catch((err) => {
+        emit("error", { message: err?.message || String(err) });
+        return { ok: false, message: err?.message || String(err) };
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+
+    return inFlight;
+  }
+
+  if (disabledReason) {
+    emit("disabled", { reason: disabledReason });
+  } else {
+    startupTimer = setTimeout(() => {
+      startupTimer = null;
+      void check("startup");
+    }, STARTUP_DELAY_MS);
+    if (typeof startupTimer.unref === "function") startupTimer.unref();
+
+    timer = setInterval(() => void check("interval"), CHECK_INTERVAL_MS);
+    if (typeof timer.unref === "function") timer.unref();
+  }
 
   return {
-    checkNow() {
-      return autoUpdater.checkForUpdates();
+    checkNow: () => check("manual"),
+    getState() {
+      return {
+        disabled: Boolean(disabledReason),
+        reason: disabledReason,
+        downloadedVersion,
+        lastStatus
+      };
     },
+    // Silent install, relaunch when done: "open it, and it's updated".
     quitAndInstall() {
-      autoUpdater.quitAndInstall();
+      if (disabledReason) {
+        return { ok: false, disabled: true, reason: disabledReason };
+      }
+      if (!downloadedVersion) {
+        return { ok: false, message: "No update has been downloaded yet." };
+      }
+      try {
+        autoUpdater.quitAndInstall(true, true);
+        return { ok: true };
+      } catch (err) {
+        emit("error", { message: err?.message || String(err) });
+        return { ok: false, message: err?.message || String(err) };
+      }
+    },
+    dispose() {
+      disposed = true;
+      if (startupTimer) clearTimeout(startupTimer);
+      if (timer) clearInterval(timer);
+      startupTimer = null;
+      timer = null;
     }
   };
 }

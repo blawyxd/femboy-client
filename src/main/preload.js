@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld("femboy", {
   updates: {
     check: () => ipcRenderer.invoke("update:check"),
     install: () => ipcRenderer.invoke("update:install"),
+    state: () => ipcRenderer.invoke("update:state"),
     onStatus: (handler) => on("update:status", handler)
   },
   companion: {
