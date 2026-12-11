@@ -42,6 +42,11 @@
       {
         "from": "src/renderer/assets",
         "to": "assets"
+      },
+      {
+        "from": "companion-mod/build/libs",
+        "to": "companion-mod",
+        "filter": ["femboy-companion*.jar"]
       }
     ],
     "directories": {

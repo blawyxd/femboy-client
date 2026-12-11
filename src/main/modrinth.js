@@ -36,6 +36,15 @@ async function searchModpacks(args = {}) {
   return searchProjects({ ...args, projectType: "modpack" });
 }
 
+async function getProject(projectIdOrSlug) {
+  if (!projectIdOrSlug) throw new Error("Missing projectId");
+  const res = await axios.get(`${MODRINTH_API}/project/${encodeURIComponent(projectIdOrSlug)}`, {
+    headers: { "User-Agent": UA },
+    timeout: 20000
+  });
+  return res.data;
+}
+
 async function getProjectVersions({ projectId, loader = "", gameVersion = "" }) {
   if (!projectId) throw new Error("Missing projectId");
   const params = {};
@@ -259,7 +268,7 @@ function copyDir(src, dest) {
   }
 }
 
-module.exports = { searchMods, searchModpacks, getProjectVersions, downloadMod, installModpack };
+module.exports = { searchMods, searchModpacks, getProjectVersions, getProject, downloadMod, installModpack };
 
 
 

@@ -17,10 +17,10 @@ function defaultProfiles() {
     {
       id: "profile-1",
       name: "Profile 1",
-      version: "1.20.4",
+      version: "1.20.1",
       type: "vanilla",
       modloader: "none",
-      icon: "🎀",
+      icon: "FC",
       gameDir: path.join(root, "profile-1")
     }
   ];
@@ -37,6 +37,7 @@ function defaultConfig() {
     windowWidth: 1280,
     windowHeight: 720,
     closeOnLaunch: false,
+    theme: "femboy",
     profiles: defaultProfiles(),
     selectedProfileId: "profile-1",
     username: "Player",

@@ -3,19 +3,10 @@
   "id": "femboy-companion",
   "version": "${version}",
   "name": "Femboy Client Companion",
-  "description": "A small in-game menu for Femboy Client.",
+  "description": "Built-in Femboy Client in-game menu and HUD modules (FPS, coords, fullbright, zoom, toggle sprint, and more).",
   "authors": ["Femboy Client"],
   "license": "MIT",
   "environment": "client",
-  "entrypoints": {
-    "client": [
-      "dev.femboy.companion.FemboyCompanionClient"
-    ]
-  },
-  "depends": {
-    "fabricloader": ">=0.15.0",
-    "minecraft": "~1.20.1",
-    "java": ">=17",
-    "fabric-api": "*"
-  }
+  "entrypoints": { "client": ["dev.femboy.companion.FemboyCompanionClient"] },
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "~1.21.10", "java": ">=21", "fabric-api": "*" }
 }

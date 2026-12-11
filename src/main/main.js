@@ -5,8 +5,8 @@ const fs = require("fs");
 if (process.platform === "win32") {
   app.setAppUserModelId("dev.femboy.client");
 }
-const { launchMinecraft, cancelLaunch } = require("./launcher");
-const { searchMods, searchModpacks, getProjectVersions, downloadMod, installModpack } = require("./modrinth");
+const { launchMinecraft, cancelLaunch, ensureBundledCompanionMod, findBundledCompanionJar, ensureFabricApi } = require("./launcher");
+const { searchMods, searchModpacks, getProjectVersions, getProject, downloadMod, installModpack } = require("./modrinth");
 const { loadConfig, saveConfig, defaultConfig } = require("./config");
 const { loginMicrosoft, clearAccount, getStoredAccount, sanitizeAccount } = require("./auth");
 const { setupAutoUpdater } = require("./updater");
@@ -49,9 +49,24 @@ function createWindow() {
   });
 }
 
+async function syncCompanionToAllInstances(cfg) {
+  const profiles = (cfg?.profiles || []).filter((p) => ["fabric", "quilt"].includes(String(p.type || "").toLowerCase()));
+  for (const p of profiles) {
+    const dir = p.gameDir || cfg?.gameDir;
+    if (!dir) continue;
+    ensureBundledCompanionMod(dir, (msg) => send("launch:status", msg), p.version || "1.20.1");
+    try {
+      await ensureFabricApi(dir, p.version || "1.20.1", p.type || "fabric", (msg) => send("launch:status", msg));
+    } catch (err) {
+      send("launch:status", `Fabric API auto-install skipped for ${p.name}: ${err?.message || String(err)}`);
+    }
+  }
+}
+
 app.whenReady().then(() => {
   createWindow();
   updater = setupAutoUpdater(send);
+  void syncCompanionToAllInstances(loadConfig()).catch(() => {});
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -59,6 +74,11 @@ app.whenReady().then(() => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => {
+  updater?.dispose?.();
+  updater = null;
 });
 
 function send(channel, payload) {
@@ -82,6 +102,9 @@ ipcMain.handle("config:set", async (_e, patch) => {
   const current = loadConfig();
   const next = { ...current, ...patch };
   saveConfig(next);
+  if (patch && (patch.profiles || patch.selectedProfileId || patch.instancesDir)) {
+    void syncCompanionToAllInstances(next).catch(() => {});
+  }
   return next;
 });
 ipcMain.handle("config:reset", async () => {
@@ -171,6 +194,7 @@ ipcMain.handle("shell:openPath", async (_e, targetPath) => {
 ipcMain.handle("mods:search", async (_e, args) => searchMods(args || {}));
 ipcMain.handle("modpacks:search", async (_e, args) => searchModpacks(args || {}));
 ipcMain.handle("mods:versions", async (_e, args) => getProjectVersions(args || {}));
+ipcMain.handle("mods:project", async (_e, args) => getProject(args?.projectId || args?.slug || ""));
 ipcMain.handle("mods:install", async (_e, args) => {
   const cfg = loadConfig();
   const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId) || (cfg.profiles || [])[0];
@@ -235,6 +259,41 @@ ipcMain.handle("auth:get", async () => {
   const acc = getStoredAccount();
   return { ok: true, account: sanitizeAccount(acc) };
 });
+
+// Companion mod
+ipcMain.handle("companion:sync", async () => {
+  try {
+    const cfg = loadConfig();
+    const profiles = (cfg?.profiles || []).filter((p) => ["fabric", "quilt"].includes(String(p.type || "").toLowerCase()));
+    let count = 0;
+    for (const p of profiles) {
+      const dir = p.gameDir || cfg?.gameDir;
+      if (!dir) continue;
+      const res = ensureBundledCompanionMod(dir, (msg) => send("launch:status", msg), p.version || "1.20.1");
+      try {
+        await ensureFabricApi(dir, p.version || "1.20.1", p.type || "fabric", (msg) => send("launch:status", msg));
+      } catch (err) {
+        send("launch:status", `Fabric API auto-install skipped for ${p.name}: ${err?.message || String(err)}`);
+      }
+      if (res?.ok) count++;
+    }
+    return { ok: true, count, total: profiles.length };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle("companion:status", async () => {
+  try {
+    const jar = findBundledCompanionJar ? findBundledCompanionJar() : null;
+    return { ok: true, bundled: !!jar, path: jar || null };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
+});
+
+// App info
+ipcMain.handle("app:version", async () => app.getVersion());
 
 // Updates
 ipcMain.handle("update:check", async () => {

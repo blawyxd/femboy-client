@@ -5,3 +5,8 @@ out/
 .DS_Store
 Thumbs.db
 src/renderer/assets/*.psd
+
+# Companion mod build
+companion-mod/.gradle/
+companion-mod/build/
+

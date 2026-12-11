@@ -12,13 +12,20 @@ import org.lwjgl.glfw.GLFW;
 public class FemboyCompanionClient implements ClientModInitializer {
     public static final String MOD_ID = "femboy-companion";
     private static KeyBinding openMenuKey;
+    private static KeyBinding zoomKey;
 
     @Override
     public void onInitializeClient() {
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.femboy-companion.open_menu",
                 InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_G,
+                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                "category.femboy-companion"
+        ));
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.femboy-companion.zoom",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_C,
                 "category.femboy-companion"
         ));
 
@@ -32,10 +39,11 @@ public class FemboyCompanionClient implements ClientModInitializer {
         });
 
         HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
-            MinecraftClient client = MinecraftClient.getInstance();
-            String line = FemboyHud.statusLine(client);
-            if (line == null || line.isEmpty()) return;
-            drawContext.drawTextWithShadow(client.textRenderer, line, 6, 6, 0xFFF2A8D3);
+            FemboyHud.render(drawContext, MinecraftClient.getInstance());
         });
+    }
+
+    public static boolean isZoomKeyPressed() {
+        return zoomKey != null && zoomKey.isPressed();
     }
 }

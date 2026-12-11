@@ -3,9 +3,13 @@ const fs = require("fs");
 const { spawnSync } = require("child_process");
 const axios = require("axios");
 const extract = require("extract-zip");
+const { app } = require("electron");
 const { Client } = require("minecraft-launcher-core");
 const { getLaunchAuth } = require("./auth");
 const { ensureLoaderInstalled } = require("./loader");
+
+const MODRINTH_API = "https://api.modrinth.com/v2";
+const UA = "killywilliy/femboy-client/0.1.0 (local launcher)";
 
 const launcher = new Client();
 let currentProcess = null;
@@ -236,6 +240,165 @@ function resolveJavaPath(configured, onStatus, requiredMajor = 8) {
   return configuredPath || "java";
 }
 
+function companionJarNameForMc(mcVersion) {
+  const v = normalizeVersion(mcVersion);
+  const exact = {
+    "26.3": "femboy-companion-mc26.3.jar",
+    "26.2": "femboy-companion-mc26.2.jar",
+    "26.1.2": "femboy-companion-mc26.1.2.jar",
+    "1.21.11": "femboy-companion-mc1.21.11.jar",
+    "1.21.10": "femboy-companion-mc1.21.10.jar",
+    "1.21.1": "femboy-companion-mc1.21.1.jar",
+    "1.8.9": "femboy-companion-mc1.8.9.jar"
+  };
+  if (exact[v]) return exact[v];
+  if (v.startsWith("26.")) return "femboy-companion-mc26.1.2.jar";
+  if (v.startsWith("1.21")) return "femboy-companion-mc1.21.1.jar";
+  return null;
+}
+
+function findBundledCompanionJar(mcVersion) {
+  const candidates = [];
+  const versioned = companionJarNameForMc(mcVersion);
+  try {
+    if (app && app.isPackaged) {
+      if (versioned) candidates.push(path.join(process.resourcesPath, "companion-mod", versioned));
+      candidates.push(path.join(process.resourcesPath, "companion-mod", "femboy-companion.jar"));
+      candidates.push(path.join(process.resourcesPath, "assets", "femboy-companion.jar"));
+    }
+  } catch (_e) {}
+
+  // Dev / workspace locations
+  const devRoot = path.resolve(__dirname, "..", "..");
+  if (versioned) {
+    candidates.push(path.join(devRoot, "companion-mod", "build", "libs", versioned));
+    candidates.push(path.join(devRoot, "src", "renderer", "assets", versioned));
+  }
+  candidates.push(path.join(devRoot, "companion-mod", "build", "libs", "femboy-companion.jar"));
+  candidates.push(path.join(devRoot, "src", "renderer", "assets", "femboy-companion.jar"));
+
+  // Fallback: any non-sources jar in build/libs
+  try {
+    const libs = path.join(devRoot, "companion-mod", "build", "libs");
+    if (fs.existsSync(libs)) {
+      for (const name of fs.readdirSync(libs)) {
+        if (/^femboy-companion.*\.jar$/i.test(name) && !/sources/i.test(name)) {
+          candidates.push(path.join(libs, name));
+        }
+      }
+    }
+  } catch (_e) {}
+
+  for (const p of candidates) {
+    try { if (p && fs.existsSync(p) && fs.statSync(p).isFile()) return p; } catch (_e) {}
+  }
+  return null;
+}
+
+function hasModJar(modsDir, patterns) {
+  try {
+    if (!fs.existsSync(modsDir)) return false;
+    const names = fs.readdirSync(modsDir);
+    return names.some((n) => patterns.some((re) => re.test(n)));
+  } catch (_e) {
+    return false;
+  }
+}
+
+async function downloadToFile(url, destPath) {
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  const res = await axios.get(url, { responseType: "stream", timeout: 120000, headers: { "User-Agent": UA } });
+  await new Promise((resolve, reject) => {
+    const writer = fs.createWriteStream(destPath);
+    res.data.on("error", reject);
+    writer.on("error", reject);
+    writer.on("finish", resolve);
+    res.data.pipe(writer);
+  });
+}
+
+async function ensureFabricApi(gameDir, mcVersion, loader, onStatus) {
+  const modsDir = path.join(gameDir, "mods");
+  ensureDir(modsDir);
+  const loaderName = String(loader || "fabric").toLowerCase();
+  // Quilt can use qsl/qfapi but fabric-api often works; keep it simple and only auto-add for fabric.
+  if (loaderName !== "fabric") return { ok: false, reason: "not-fabric" };
+
+  if (hasModJar(modsDir, [/^fabric-api[-.].*\.jar$/i, /^fabric-api.*\.jar$/i])) {
+    return { ok: true, already: true };
+  }
+
+  onStatus?.(`Installing Fabric API for ${mcVersion}...`);
+  const versionsRes = await axios.get(`${MODRINTH_API}/project/fabric-api/version`, {
+    params: {
+      loaders: JSON.stringify(["fabric"]),
+      game_versions: JSON.stringify([mcVersion])
+    },
+    headers: { "User-Agent": UA },
+    timeout: 20000
+  });
+  const versions = Array.isArray(versionsRes.data) ? versionsRes.data : [];
+  if (!versions.length) throw new Error(`No Fabric API version found for ${mcVersion}.`);
+
+  // prefer release, newest
+  versions.sort((a, b) => {
+    const rank = (t) => (t === "release" ? 0 : t === "beta" ? 1 : 2);
+    const ra = rank(a.version_type); const rb = rank(b.version_type);
+    if (ra !== rb) return ra - rb;
+    return new Date(b.date_published) - new Date(a.date_published);
+  });
+  const best = versions[0];
+  const file = (best.files || []).find((f) => f.primary) || (best.files || [])[0];
+  if (!file?.url || !file?.filename) throw new Error("Fabric API download file missing.");
+
+  const dest = path.join(modsDir, file.filename);
+  await downloadToFile(file.url, dest);
+  onStatus?.(`Installed Fabric API: ${file.filename}`);
+  return { ok: true, file: file.filename };
+}
+
+function ensureBundledCompanionMod(gameDir, onStatus, mcVersion) {
+  try {
+    const jar = findBundledCompanionJar(mcVersion);
+    if (!jar) return { ok: false, reason: "not-found" };
+    const modsDir = path.join(gameDir, "mods");
+    ensureDir(modsDir);
+    const dest = path.join(modsDir, "femboy-companion.jar");
+
+    // Remove older versioned copies we may have dropped before
+    try {
+      for (const name of fs.readdirSync(modsDir)) {
+        if (/^femboy-companion.*\.jar$/i.test(name) && name.toLowerCase() !== "femboy-companion.jar") {
+          // keep only canonical name; remove stale duplicates
+          const full = path.join(modsDir, name);
+          // if it's the same file path, skip
+          if (full !== dest) {
+            try { fs.rmSync(full, { force: true }); } catch (_e) {}
+          }
+        }
+      }
+    } catch (_e) {}
+
+    const srcStat = fs.statSync(jar);
+    let shouldCopy = true;
+    if (fs.existsSync(dest)) {
+      const dstStat = fs.statSync(dest);
+      // copy when size differs or source is newer
+      shouldCopy = dstStat.size !== srcStat.size || srcStat.mtimeMs > dstStat.mtimeMs;
+    }
+    if (shouldCopy) {
+      fs.copyFileSync(jar, dest);
+      onStatus?.(`Installed Femboy Companion mod -> ${dest}`);
+    } else {
+      onStatus?.("Femboy Companion mod already up to date.");
+    }
+    return { ok: true, path: dest, source: jar };
+  } catch (err) {
+    onStatus?.(`Femboy Companion auto-install skipped: ${err?.message || String(err)}`);
+    return { ok: false, reason: err?.message || String(err) };
+  }
+}
+
 async function launchMinecraft({ profile, config, onStatus, onProgress, onClose }) {
   if (!profile) throw new Error("No profile selected.");
 
@@ -244,6 +407,17 @@ async function launchMinecraft({ profile, config, onStatus, onProgress, onClose 
   ensureDir(path.join(root, "mods"));
 
   const versionNumber = normalizeVersion(profile.version);
+  const loaderType = String(profile.type || "vanilla").toLowerCase();
+  if (loaderType === "fabric" || loaderType === "quilt") {
+    ensureBundledCompanionMod(root, onStatus, versionNumber);
+    try {
+      await ensureFabricApi(root, versionNumber, loaderType, onStatus);
+    } catch (err) {
+      onStatus?.(`Fabric API auto-install skipped: ${err?.message || String(err)}`);
+    }
+  } else {
+    onStatus?.("Femboy Companion mod auto-install skipped (Fabric/Quilt instance required).");
+  }
   const memoryMax = config.maxRam || "4G";
   const memoryMin = config.minRam || "2G";
   const requiredJava = requiredJavaMajorForMc(versionNumber);
@@ -317,7 +491,7 @@ function cancelLaunch() {
   }
 }
 
-module.exports = { launchMinecraft, cancelLaunch };
+module.exports = { launchMinecraft, cancelLaunch, ensureBundledCompanionMod, findBundledCompanionJar, ensureFabricApi };
 
 
 

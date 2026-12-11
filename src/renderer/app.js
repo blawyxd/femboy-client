@@ -9,38 +9,64 @@
     packsPage: 0,
     modsTotal: null,
     packsTotal: null,
-    activeModSubtab: "mods"
+    activeModSubtab: "mods",
+    theme: "femboy",
+    appVersion: null,
+    updateReady: false
   };
+
+  // Paint the saved theme before first render to avoid a flash of the default palette.
+  try {
+    const storedTheme = localStorage.getItem("femboy.theme");
+    if (storedTheme) document.documentElement.dataset.theme = storedTheme;
+  } catch (_err) {
+    /* storage unavailable */
+  }
 
   const PAGE_SIZE = 24;
 
-  const MC_VERSIONS_ALL = [
-    "26.4","26.3","26.2","26.1",
-    "1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.21.6","1.21.5","1.21.4","1.21.3","1.21.1","1.21",
-    "1.20.6","1.20.5","1.20.4","1.20.3","1.20.2","1.20.1","1.20",
-    "1.19.4","1.19.3","1.19.2","1.19.1","1.19",
-    "1.18.2","1.18.1","1.18",
-    "1.17.1","1.17",
-    "1.16.5","1.16.4","1.16.3","1.16.2","1.16.1","1.16",
-    "1.15.2","1.15.1","1.15",
-    "1.14.4","1.14.3","1.14.2","1.14.1","1.14",
-    "1.13.2","1.13.1","1.13",
-    "1.12.2","1.12.1","1.12",
-    "1.11.2","1.11.1","1.11",
-    "1.10.2","1.10.1","1.10",
-    "1.9.4","1.9.3","1.9.2","1.9.1","1.9",
-    "1.8.9","1.8.8","1.8",
-    "1.7.10","1.7.2",
-    "1.6.4","1.5.2","1.4.7","1.3.2","1.2.5","1.1","1.0"
+  // Curated catalog: selected versions.
+  const MC_VERSION_CATALOG = [
+    { id: "26.3", tier: "New" },
+    { id: "26.2", tier: "New" },
+    { id: "26.1.2", tier: "New" },
+    { id: "1.21.11", tier: "Main" },
+    { id: "1.21.10", tier: "Main" },
+    { id: "1.21.1", tier: "Main" },
+    { id: "1.8.9", tier: "Legacy", note: "classic" }
   ];
+
+  const MC_VERSION_META = Object.fromEntries(MC_VERSION_CATALOG.map((v) => [v.id, v]));
+  const MC_VERSIONS_ALL = MC_VERSION_CATALOG.map((v) => v.id);
 
   const MC_VERSIONS_BY_LOADER = {
     vanilla: MC_VERSIONS_ALL,
-    fabric: ["26.4","26.3","26.2","26.1","1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.21.6","1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.5","1.20.4","1.20.2","1.20.1","1.20","1.19.4","1.19.3","1.19.2","1.19","1.18.2","1.18.1","1.18","1.17.1","1.17","1.16.5","1.16.4","1.16.3","1.16.2","1.16.1","1.16","1.15.2","1.15","1.14.4","1.14"],
-    forge: ["1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.21.6","1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.4","1.20.3","1.20.2","1.20.1","1.20","1.19.4","1.19.3","1.19.2","1.19.1","1.19","1.18.2","1.18.1","1.18","1.17.1","1.16.5","1.16.4","1.16.3","1.16.2","1.16.1","1.15.2","1.14.4","1.13.2","1.12.2","1.11.2","1.10.2","1.9.4","1.8.9","1.7.10"],
-    neoforge: ["26.4","26.3","26.2","26.1","1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.21.6","1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.5","1.20.4","1.20.3","1.20.2"],
-    quilt: ["26.4","26.3","26.2","26.1","1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.21.6","1.21.5","1.21.4","1.21.3","1.21.1","1.21","1.20.6","1.20.5","1.20.4","1.20.2","1.20.1","1.20","1.19.4","1.19.3","1.19.2","1.19","1.18.2"]
+    fabric: ["26.3", "26.2", "26.1.2", "1.21.11", "1.21.10", "1.21.1"],
+    forge: ["1.8.9"],
+    neoforge: ["26.3", "26.2", "26.1.2", "1.21.11", "1.21.10", "1.21.1"],
+    quilt: ["1.21.11", "1.21.10", "1.21.1"]
   };
+
+  const THEMES = [
+    { id: "femboy", name: "Femboy", desc: "Pastel pink & lilac", colors: ["#f09bc8", "#b692e6", "#1d1722"] },
+    { id: "rainbow", name: "Pride", desc: "Rainbow warmth on dark", colors: ["#ff6b6b", "#ffd36b", "#6be3a1"] },
+    { id: "lesbian", name: "Lesbian", desc: "Sunset orange, rose & plum", colors: ["#ff8a5b", "#ff4f8b", "#4a1630"] },
+    { id: "gay", name: "Gay", desc: "Teal, seafoam & deep blue", colors: ["#2ec7a6", "#7be7c7", "#123a3a"] },
+    { id: "bisexual", name: "Bisexual", desc: "Magenta, purple & blue", colors: ["#ff4fa3", "#a45bff", "#4a7dff"] },
+    { id: "pansexual", name: "Pansexual", desc: "Pink, yellow & cyan", colors: ["#ff5fa2", "#ffd85e", "#5fd7ff"] },
+    { id: "trans", name: "Trans", desc: "Sky blue, pink & white", colors: ["#6cc4ff", "#ff8ac9", "#ffffff"] },
+    { id: "nonbinary", name: "Non-Binary", desc: "Gold, violet & soft white", colors: ["#f2d35c", "#9b7bff", "#f4eef8"] },
+    { id: "asexual", name: "Asexual", desc: "Purple, silver & black", colors: ["#9b59d0", "#cfcfcf", "#171717"] },
+    { id: "aromantic", name: "Aromantic", desc: "Green, mint & slate", colors: ["#57c97a", "#b9f0c8", "#1a2520"] },
+    { id: "genderfluid", name: "Genderfluid", desc: "Pink, violet, blue & night", colors: ["#ff6fb1", "#8f6bff", "#3ea0ff"] },
+    { id: "agender", name: "Agender", desc: "Lime, silver & charcoal", colors: ["#b8e986", "#d6d6d6", "#1b1d1b"] },
+    { id: "intersex", name: "Intersex", desc: "Gold & violet on plum", colors: ["#ffd24a", "#7a4bd8", "#2a1830"] },
+    { id: "vaporwave", name: "Vaporwave", desc: "Magenta & cyan neon", colors: ["#ff71ce", "#01cdfe", "#1b1129"] },
+    { id: "midnight", name: "Midnight", desc: "Mint & lilac on deep green", colors: ["#8ef0c8", "#b39aff", "#121a19"] },
+    { id: "tsundere", name: "Tsundere", desc: "Hot pink & amber on black", colors: ["#ff5d86", "#ffb066", "#1e1017"] }
+  ];
+
+  const DEFAULT_THEME = "femboy";
 
   const $ = (id) => document.getElementById(id);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -197,6 +223,7 @@
       await api?.config.set({ selectedProfileId: id });
     }
     renderProfiles();
+    renderBuiltinMods();
   }
 
   async function deleteProfile(id) {
@@ -219,29 +246,90 @@
     return MC_VERSIONS_BY_LOADER[loader] || MC_VERSIONS_ALL;
   }
 
+  function versionLabel(id) {
+    const note = MC_VERSION_META[id]?.note;
+    return note ? `${id} · ${note}` : id;
+  }
+
+  function buildVersionOptions(versions, selected = "", includeAny = false) {
+    const tiers = new Map();
+    for (const v of versions) {
+      const tier = MC_VERSION_META[v]?.tier || "Other";
+      if (!tiers.has(tier)) tiers.set(tier, []);
+      tiers.get(tier).push(v);
+    }
+    const parts = [];
+    if (includeAny) parts.push(`<option value="">Any version</option>`);
+    for (const [tier, list] of tiers) {
+      parts.push(`<optgroup label="${escapeHtml(tier)}">`);
+      for (const v of list) {
+        const isSelected = v === selected ? " selected" : "";
+        parts.push(`<option value="${escapeHtml(v)}"${isSelected}>${escapeHtml(versionLabel(v))}</option>`);
+      }
+      parts.push(`</optgroup>`);
+    }
+    return parts.join("");
+  }
+
   function populateVersionSelect(loader, selected) {
     const sel = $("p-version");
     if (!sel) return;
     const versions = versionsForLoader(loader);
-    sel.innerHTML = "";
-    for (const v of versions) {
-      const opt = document.createElement("option");
-      opt.value = v;
-      opt.textContent = v;
-      if (v === selected) opt.selected = true;
-      sel.appendChild(opt);
-    }
+    const pick = versions.includes(selected) ? selected : versions[0];
+    sel.innerHTML = buildVersionOptions(versions, pick);
     const note = $("p-version-note");
-    if (note) note.textContent = `Showing ${versions.length} versions for ${loader}.`;
+    if (note) note.textContent = `${versions.length} supported versions for ${loader}.`;
   }
 
   function populateSearchVersionSelect(selectId, loader, selected = "") {
     const sel = $(selectId);
     if (!sel) return;
     const versions = loader ? (versionsForLoader(loader) || MC_VERSIONS_ALL) : MC_VERSIONS_ALL;
-    sel.innerHTML = `<option value="">Any version</option>` + versions.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+    sel.innerHTML = buildVersionOptions(versions, selected, true);
     if (selected && versions.includes(selected)) sel.value = selected;
     else sel.value = "";
+  }
+
+  function themeById(id) {
+    return THEMES.find((t) => t.id === id) || THEMES[0];
+  }
+
+  function renderThemeGrid() {
+    const grid = $("theme-grid");
+    if (!grid) return;
+    const active = state.theme || DEFAULT_THEME;
+    grid.innerHTML = THEMES.map((t) => {
+      const swatches = t.colors.map((c) => `<i style="flex:1;background:${c}"></i>`).join("");
+      return `
+        <button type="button" class="theme-card${t.id === active ? " active" : ""}" data-theme-id="${escapeHtml(t.id)}">
+          <span class="theme-preview" aria-hidden="true">${swatches}</span>
+          <span class="theme-card-name">${escapeHtml(t.name)}<span class="theme-dot"></span></span>
+          <span class="theme-card-desc">${escapeHtml(t.desc)}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  function applyTheme(id) {
+    const theme = themeById(id);
+    state.theme = theme.id;
+    document.documentElement.dataset.theme = theme.id;
+    try { localStorage.setItem("femboy.theme", theme.id); } catch (_err) { /* storage unavailable */ }
+    renderThemeGrid();
+    return theme.id;
+  }
+
+  async function setTheme(id) {
+    const theme = themeById(id);
+    applyTheme(theme.id);
+    log(`Theme: ${theme.name}`);
+    if (api?.config?.set) {
+      try {
+        state.config = await api.config.set({ theme: theme.id });
+      } catch (err) {
+        log(`Could not save theme: ${err.message || String(err)}`);
+      }
+    }
   }
 
   function openModal(editProfile = null) {
@@ -400,12 +488,13 @@
     if (label) label.textContent = `${clamped} GB`;
     if (min) min.value = clamped <= 2 ? "1G" : "2G";
     const pct = ((clamped - 2) / (16 - 2)) * 100;
-    if (slider) slider.style.background = `linear-gradient(90deg, #ff7fc2 0%, #c9a7ff ${pct}%, rgba(255,255,255,0.12) ${pct}%)`;
+    if (slider) slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent2) ${pct}%, rgba(255,255,255,0.12) ${pct}%)`;
     $$(".ram-preset").forEach((btn) => btn.classList.toggle("active", Number(btn.dataset.ram) === clamped));
   }
 
   function fillSettings() {
     const c = state.config || {};
+    applyTheme(c.theme || DEFAULT_THEME);
     $("set-username").value = c.username || "";
     $("set-java").value = c.javaPath || "java";
     $("set-gamedir").value = c.gameDir || "";
@@ -425,7 +514,8 @@
       maxRam: `${maxGb}G`,
       windowWidth: Number($("set-width").value) || 1280,
       windowHeight: Number($("set-height").value) || 720,
-      closeOnLaunch: $("set-close").checked
+      closeOnLaunch: $("set-close").checked,
+      theme: state.theme || DEFAULT_THEME
     };
     state.config = await api.config.set(patch);
     syncSidebar();
@@ -435,6 +525,7 @@
   async function resetSettings() {
     state.config = await api.config.reset();
     state.selectedProfileId = state.config.selectedProfileId;
+    applyTheme(state.config.theme || DEFAULT_THEME);
     fillSettings();
     renderProfiles();
     log("Settings reset to defaults.");
@@ -704,6 +795,198 @@
     }
   }
 
+  const BUILTIN_PACKS = [
+    { id: "essentials", name: "Femboy Essentials", desc: "Performance + menus + the cozy basics. Best for Fabric/Quilt.", slugs: ["fabric-api", "sodium", "lithium", "modmenu", "ferrite-core", "entityculling"] },
+    { id: "pvp", name: "PvP / Clean HUD", desc: "Smooth FPS and clean visuals for fights.", slugs: ["fabric-api", "sodium", "lithium", "modmenu", "sodium-extra", "reeses-sodium-options"] },
+    { id: "pretty", name: "Pretty & Smooth", desc: "Shaders support + performance + quality-of-life.", slugs: ["fabric-api", "sodium", "iris", "lithium", "modmenu", "lambdynamiclights"] }
+  ];
+
+  const BUILTIN_MODS = [
+    { slug: "fabric-api", name: "Fabric API", desc: "Core library many Fabric mods need.", tag: "Required", accent: true },
+    { slug: "sodium", name: "Sodium", desc: "Big FPS boost and rendering optimizations.", tag: "Performance", accent: true },
+    { slug: "lithium", name: "Lithium", desc: "Game logic/server-side performance improvements.", tag: "Performance" },
+    { slug: "iris", name: "Iris Shaders", desc: "Shader support for Sodium.", tag: "Visual" },
+    { slug: "modmenu", name: "Mod Menu", desc: "In-game mod config menu.", tag: "Utility", accent: true },
+    { slug: "ferrite-core", name: "FerriteCore", desc: "Lower memory usage.", tag: "Performance" },
+    { slug: "entityculling", name: "Entity Culling", desc: "Skips rendering entities you can't see.", tag: "Performance" },
+    { slug: "immediatelyfast", name: "ImmediatelyFast", desc: "More rendering performance improvements.", tag: "Performance" },
+    { slug: "lambdynamiclights", name: "LambDynamicLights", desc: "Dynamic lighting from held items.", tag: "Visual" },
+    { slug: "appleskin", name: "AppleSkin", desc: "Food/hunger HUD details.", tag: "HUD" },
+    { slug: "sodium-extra", name: "Sodium Extra", desc: "Extra Sodium options and toggles.", tag: "Visual" },
+    { slug: "reeses-sodium-options", name: "Reese's Sodium Options", desc: "Better Sodium settings screen.", tag: "Utility" }
+  ];
+
+  async function resolveProjectBySlug(slug) {
+    if (api?.mods?.project) {
+      try { return await api.mods.project({ projectId: slug }); } catch (_e) {}
+    }
+    const data = await api.mods.search({ query: slug, limit: 10, index: "relevance" });
+    const hit = (data?.hits || []).find((h) => (h.slug || "").toLowerCase() === slug.toLowerCase());
+    if (!hit) throw new Error(`Could not find ${slug} on Modrinth.`);
+    return hit;
+  }
+
+  function renderBuiltinMods() {
+    const target = getSelectedProfile();
+    const note = $("builtin-target-note");
+    if (note) note.textContent = target ? `Target: ${target.name} (${target.version}, ${target.type || "vanilla"})` : "Select an instance first.";
+
+    const packsEl = $("builtin-packs");
+    if (packsEl) {
+      packsEl.innerHTML = BUILTIN_PACKS.map((p) => `
+        <div class="builtin-pack">
+          <div class="builtin-pack-name">${escapeHtml(p.name)}</div>
+          <div class="builtin-pack-desc">${escapeHtml(p.desc)}</div>
+          <div class="builtin-pack-meta">${p.slugs.length} mods</div>
+          <div class="builtin-pack-actions">
+            <button class="btn-secondary btn-small" data-builtin-pack="${escapeHtml(p.id)}">Install Pack</button>
+          </div>
+        </div>
+      `).join("");
+      packsEl.querySelectorAll("[data-builtin-pack]").forEach((btn) => {
+        btn.addEventListener("click", () => installBuiltinPack(btn.getAttribute("data-builtin-pack"), btn));
+      });
+    }
+
+    const modsEl = $("builtin-mods");
+    if (!modsEl) return;
+    modsEl.innerHTML = BUILTIN_MODS.map((m) => `
+      <div class="builtin-mod">
+        <div class="builtin-mod-top">
+          <div class="builtin-mod-icon">${escapeHtml(m.name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase())}</div>
+          <div style="min-width:0;">
+            <div class="builtin-mod-name">${escapeHtml(m.name)}</div>
+            <div class="builtin-mod-desc">${escapeHtml(m.desc)}</div>
+          </div>
+        </div>
+        <div class="builtin-mod-tags">
+          <span class="builtin-tag ${m.accent ? "accent" : ""}">${escapeHtml(m.tag)}</span>
+          <span class="builtin-tag">${escapeHtml(m.slug)}</span>
+        </div>
+        <div class="builtin-mod-actions">
+          <button class="btn-secondary btn-small" data-builtin-install="${escapeHtml(m.slug)}">Install</button>
+          <button class="mini-btn" data-builtin-open="${escapeHtml(m.slug)}">Modrinth</button>
+          <span class="builtin-status" id="builtin-status-${escapeHtml(m.slug)}"></span>
+        </div>
+      </div>
+    `).join("");
+
+    // Featured: companion mod card
+    const companion = document.createElement("div");
+    companion.className = "builtin-mod";
+    companion.innerHTML = `
+      <div class="builtin-mod-top">
+        <div class="builtin-mod-icon">FC</div>
+        <div style="min-width:0;">
+          <div class="builtin-mod-name">Femboy Companion (In-Game Menu)</div>
+          <div class="builtin-mod-desc">The built-in Femboy Client mod: in-game menu (Right Shift), HUD, FPS/coords, fullbright, toggle sprint, zoom (C), CPS/time. Auto-injected for Fabric instances (1.16.5–1.21.1 majors) with Fabric API.</div>
+        </div>
+      </div>
+      <div class="builtin-mod-tags">
+        <span class="builtin-tag accent">Built-in</span>
+        <span class="builtin-tag">In-game menu</span>
+        <span class="builtin-tag">Auto-added</span>
+      </div>
+      <div class="builtin-mod-actions">
+        <button class="btn-primary btn-small" id="btn-sync-companion">Sync to All Instances</button>
+        <button class="btn-secondary btn-small" id="btn-open-companion-folder">Open Source Folder</button>
+        <span class="builtin-status" id="companion-status"></span>
+      </div>
+    `;
+    modsEl.prepend(companion);
+    companion.querySelector("#btn-open-companion-folder")?.addEventListener("click", async () => {
+      const p = "C:\\Users\\blawy\\Downloads\\femboyclient\\companion-mod";
+      if (api?.shell?.openPath) {
+        const r = await api.shell.openPath(p);
+        if (!r?.ok) log(`Companion folder not found at ${p}`);
+      }
+    });
+    companion.querySelector("#btn-sync-companion")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const status = $("companion-status");
+      if (btn) { btn.disabled = true; btn.textContent = "Syncing..."; }
+      try {
+        const r = await api?.companion?.sync?.();
+        if (r?.ok) {
+          log(`Femboy Companion synced to ${r.count}/${r.total} Fabric/Quilt instance(s).`);
+          if (status) { status.textContent = `Synced (${r.count}/${r.total})`; status.className = "builtin-status installed"; }
+        } else {
+          log(`Companion sync failed: ${r?.message || "unknown error"}`);
+          if (status) { status.textContent = "Sync failed"; status.className = "builtin-status"; }
+        }
+      } catch (err) {
+        log(`Companion sync failed: ${err?.message || String(err)}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Sync to All Instances"; }
+      }
+    });
+    // show bundle status
+    (async () => {
+      try {
+        const s = await api?.companion?.status?.();
+        const el = $("companion-status");
+        if (el) {
+          if (s?.bundled) { el.textContent = "Jar ready"; el.className = "builtin-status installed"; }
+          else { el.textContent = "Build needed"; el.className = "builtin-status"; }
+        }
+      } catch (_e) {}
+    })();
+
+    modsEl.querySelectorAll("[data-builtin-install]").forEach((btn) => {
+      btn.addEventListener("click", () => installBuiltinMod(btn.getAttribute("data-builtin-install"), btn));
+    });
+    modsEl.querySelectorAll("[data-builtin-open]").forEach((btn) => {
+      btn.addEventListener("click", () => api?.shell?.openExternal(`https://modrinth.com/mod/${btn.getAttribute("data-builtin-open")}`));
+    });
+  }
+
+  async function installBuiltinMod(slug, btn) {
+    const profile = getSelectedProfile();
+    if (!profile) { log("Select an instance first."); return; }
+    const status = document.getElementById(`builtin-status-${slug}`);
+    if (btn) { btn.disabled = true; btn.textContent = "Installing..."; }
+    if (status) { status.textContent = "Installing..."; status.className = "builtin-status"; }
+    try {
+      const project = await resolveProjectBySlug(slug);
+      const projectId = project.project_id || project.id;
+      const realSlug = project.slug || slug;
+      const loader = profile.type === "vanilla" ? "" : profile.type;
+      log(`Installing ${project.title || realSlug}...`);
+      const res = await api.mods.install({
+        profileId: profile.id,
+        projectId,
+        slug: realSlug,
+        gameVersion: profile.version,
+        loader: loader || null
+      });
+      if (res?.ok) {
+        log(`Installed ${project.title || realSlug} -> ${res.fileName}`);
+        if (status) { status.textContent = "Installed"; status.className = "builtin-status installed"; }
+      } else {
+        throw new Error(res?.message || "install failed");
+      }
+    } catch (err) {
+      log(`Built-in install failed (${slug}): ${err.message || String(err)}`);
+      if (status) { status.textContent = "Failed"; status.className = "builtin-status"; }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Install"; }
+    }
+  }
+
+  async function installBuiltinPack(packId, btn) {
+    const pack = BUILTIN_PACKS.find((p) => p.id === packId);
+    const profile = getSelectedProfile();
+    if (!pack || !profile) { log("Select an instance first."); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "Installing..."; }
+    log(`Installing ${pack.name} (${pack.slugs.length} mods)...`);
+    for (const slug of pack.slugs) {
+      const modBtn = document.querySelector(`[data-builtin-install="${CSS.escape(slug)}"]`);
+      await installBuiltinMod(slug, modBtn);
+    }
+    log(`${pack.name} finished.`);
+    if (btn) { btn.disabled = false; btn.textContent = "Install Pack"; }
+  }
+
   async function installPack(pack) {
     const profile = getSelectedProfile();
     if (!profile) { log("Select an instance first."); return; }
@@ -750,6 +1033,10 @@
 
     $("btn-save-settings").addEventListener("click", saveSettings);
     $("btn-reset-settings").addEventListener("click", resetSettings);
+    $("theme-grid")?.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-theme-id]");
+      if (card) setTheme(card.getAttribute("data-theme-id"));
+    });
     $("set-maxram").addEventListener("input", (e) => setRamUi(e.target.value));
     $$(".ram-preset").forEach((btn) => btn.addEventListener("click", () => setRamUi(btn.dataset.ram)));
 
@@ -769,6 +1056,11 @@
       $("mods-target").textContent = `${p.name} (${p.version}, ${p.type})`;
       $("mods-query").value = "";
       searchMods(true);
+    });
+    $("qm-builtin-mods")?.addEventListener("click", () => {
+      const p = qmNeedProfile(); if (!p) return;
+      switchTab("mods");
+      switchModSubtab("builtin");
     });
     $("qm-open-mods")?.addEventListener("click", () => { if(qmNeedProfile()) openInstanceFolder("mods"); });
     $("qm-open-resourcepacks")?.addEventListener("click", () => { if(qmNeedProfile()) openInstanceFolder("resourcepacks"); });
@@ -838,8 +1130,11 @@
       state.activeModSubtab = name;
       $$(".subtab-btn").forEach((b) => b.classList.toggle("active", b.dataset.subtab === name));
       $$(".subtab-panel").forEach((p) => p.classList.toggle("active", p.id === `subtab-${name}`));
+      if (name === "builtin") renderBuiltinMods();
     };
     $$(".subtab-btn").forEach((btn) => btn.addEventListener("click", () => switchModSubtab(btn.dataset.subtab)));
+    $("btn-builtin-refresh")?.addEventListener("click", renderBuiltinMods);
+    $("btn-builtin-install-pack")?.addEventListener("click", (e) => installBuiltinPack("essentials", e.currentTarget));
 
     // Skins
     $("btn-skin-refresh").addEventListener("click", refreshSkinPreview);
@@ -858,6 +1153,11 @@
     // About
     $("btn-open-github").addEventListener("click", () => api?.shell?.openExternal("https://github.com/blawyxd/femboy-client"));
     $("btn-check-updates").addEventListener("click", async () => {
+      if (state.updateReady) {
+        log("Restarting to install the downloaded update...");
+        api?.updates?.install();
+        return;
+      }
       log("Checking for updates...");
       setStatus("checking for updates...");
       try {
@@ -916,18 +1216,32 @@
     api?.updates?.onStatus?.((p) => {
       const el = $("update-status");
       if (!el) return;
+      const tag = state.appVersion ? `v${state.appVersion}` : "Femboy Client";
       if (p?.status === "checking") { el.textContent = "Checking for updates..."; }
       else if (p?.status === "available") { el.textContent = `Update ${p.version || ""} available`; log(`Update available: v${p.version || "?"} (downloading...)`); }
       else if (p?.status === "downloading") { el.textContent = `Downloading update ${p.percent || 0}%`; }
       else if (p?.status === "downloaded") {
-        el.textContent = `Update ${p.version || ""} ready (restart)`;
-        log(`Update ${p.version || ""} downloaded. Restart to install.`);
-        const installNow = confirm(`Update v${p.version || "?"} is ready. Restart and install now?`);
-        if (installNow) api?.updates?.install();
+        state.updateReady = true;
+        el.textContent = `Update ${p.version || ""} ready — installs on exit`;
+        log(`Update v${p.version || "?"} downloaded. It installs when you close the client.`);
+        const btn = $("btn-check-updates");
+        if (btn) btn.textContent = "Restart & Install";
       }
-      else if (p?.status === "up-to-date") { el.textContent = "Up to date"; log("You're on the latest version."); }
-      else if (p?.status === "error") { el.textContent = "Update check failed"; log(`Update error: ${p.message || "unknown"}`); }
+      else if (p?.status === "up-to-date") { el.textContent = tag; log("You're on the latest version."); }
+      else if (p?.status === "disabled") { el.textContent = tag; log(`Auto-update off (${p.reason || "unsupported build"}).`); }
+      else if (p?.status === "log") { if (p.message) log(`[updater] ${p.message}`); }
+      else if (p?.status === "error") { el.textContent = tag; log(`Update error: ${p.message || "unknown"}`); }
     });
+  }
+
+  async function paintVersion() {
+    const el = $("update-status");
+    try {
+      state.appVersion = api?.app?.version ? await api.app.version() : null;
+    } catch (_err) {
+      state.appVersion = null;
+    }
+    if (el) el.textContent = state.appVersion ? `v${state.appVersion}` : "preview build";
   }
 
   async function init() {
@@ -948,6 +1262,8 @@
       state.selectedProfileId = state.config.selectedProfileId;
       fillSettings();
       renderProfiles();
+      renderBuiltinMods();
+      await paintVersion();
       return;
     }
 
@@ -955,7 +1271,9 @@
     state.selectedProfileId = state.config.selectedProfileId || state.config.profiles?.[0]?.id || null;
     fillSettings();
     renderProfiles();
+    renderBuiltinMods();
     await refreshAccount();
+    await paintVersion();
     log("Femboy Client ready.");
   }
 

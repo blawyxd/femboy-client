@@ -70,7 +70,7 @@
 
         <div class="sidebar-footer">
           <div class="tiny">Femboy Client</div>
-          <div class="tiny muted" id="update-status">v0.1.14</div>
+          <div class="tiny muted" id="update-status">v—</div>
         </div>
       </aside>
 
@@ -137,6 +137,10 @@
               <span class="quick-menu-title">Browse Mods</span>
               <span class="quick-menu-desc">Open Modrinth mods filtered for this instance.</span>
             </button>
+            <button class="quick-menu-item" id="qm-builtin-mods">
+              <span class="quick-menu-title">Built-in Mods</span>
+              <span class="quick-menu-desc">Lunar-style essentials and the Femboy in-game menu.</span>
+            </button>
             <button class="quick-menu-item" id="qm-open-mods">
               <span class="quick-menu-title">Mods Folder</span>
               <span class="quick-menu-desc">Open the mods folder for the selected instance.</span>
@@ -170,6 +174,7 @@
               <div class="subtabs">
                 <button class="subtab-btn active" data-subtab="mods">Mods</button>
                 <button class="subtab-btn" data-subtab="modpacks">Modpacks</button>
+                <button class="subtab-btn" data-subtab="builtin">Built-in</button>
               </div>
             </div>
             <div class="muted">Installing into: <span id="mods-target" style="color:#ffd8ee;"></span></div>
@@ -216,6 +221,26 @@
               <span class="pager-label" id="packs-page-label">Page 1</span>
               <button class="btn-secondary btn-small pager-btn" id="packs-next" aria-label="Next page">&#8594;</button>
             </div>
+          </div>
+
+          <div class="subtab-panel" id="subtab-builtin">
+            <div class="builtin-hero">
+              <div>
+                <div class="builtin-eyebrow">Built into Femboy Client</div>
+                <h3 class="builtin-title">One-click client mods</h3>
+                <p class="muted builtin-copy">Lunar-style essentials, but yours. Pick a pack or install individual mods into the selected instance. Fabric/Quilt instances work best.</p>
+              </div>
+              <div class="builtin-hero-actions">
+                <button class="btn-primary btn-small" id="btn-builtin-install-pack">Install Essentials Pack</button>
+                <button class="btn-secondary btn-small" id="btn-builtin-refresh">Refresh Status</button>
+              </div>
+            </div>
+            <div id="builtin-packs" class="builtin-packs"></div>
+            <div class="section-header" style="margin:18px 0 10px 0;">
+              <h2 style="font-size:18px;margin:0;">Built-in mod library</h2>
+              <div class="muted" id="builtin-target-note"></div>
+            </div>
+            <div id="builtin-mods" class="builtin-mods"></div>
           </div>
         </section>
 
@@ -268,6 +293,13 @@
             <h2>Settings</h2>
             <div class="muted">Configure Java, memory, and launch options.</div>
           </div>
+
+          <div class="section-header" style="margin-top:0;">
+            <h2>Appearance</h2>
+            <div class="muted">Pick a palette — it applies instantly and saves.</div>
+          </div>
+          <div id="theme-grid" class="theme-grid"></div>
+
           <div class="settings-grid">
             <label class="field">
               <span>Username (offline / display)</span>
