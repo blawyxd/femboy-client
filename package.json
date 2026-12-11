@@ -1,6 +1,6 @@
 {
   "name": "femboy-client",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Femboy Client - a cute Minecraft launcher with Modrinth mod support.",
   "main": "src/main/main.js",
   "author": "killywilliy",
@@ -47,7 +47,9 @@
       {
         "from": "companion-mod/build/libs",
         "to": "companion-mod",
-        "filter": ["femboy-companion*.jar"]
+        "filter": [
+          "femboy-companion*.jar"
+        ]
       }
     ],
     "directories": {
@@ -83,4 +85,3 @@
     }
   }
 }
-
