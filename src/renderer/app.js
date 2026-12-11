@@ -10,6 +10,9 @@
     modsTotal: null,
     packsTotal: null,
     activeModSubtab: "mods",
+    modsLoaded: false,
+    installed: {},
+    downloads: {},
     theme: "femboy",
     appVersion: null,
     updateReady: false
@@ -127,6 +130,55 @@
     return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  function toast(message, kind = "info", ttl = 4200) {
+    const host = $("toasts");
+    if (!host) return;
+    const el = document.createElement("div");
+    el.className = `toast toast-${kind}`;
+    el.textContent = String(message);
+    host.appendChild(el);
+    while (host.children.length > 5) host.removeChild(host.firstElementChild);
+    setTimeout(() => {
+      el.style.transition = "opacity .22s ease, transform .22s ease";
+      el.style.opacity = "0";
+      el.style.transform = "translateY(6px)";
+      setTimeout(() => el.remove(), 240);
+    }, Math.max(1200, ttl));
+  }
+
+  function installedEntry(projectId) {
+    if (!projectId) return null;
+    return state.installed?.[projectId] || null;
+  }
+
+  function paintInstalledBadge(card, projectId) {
+    const btn = card?.querySelector("[data-install], [data-builtin-install]");
+    if (!btn) return;
+    const entry = installedEntry(projectId);
+    btn.disabled = false;
+    btn.classList.remove("is-busy", "is-failed");
+    if (entry) {
+      btn.classList.add("is-installed");
+      btn.textContent = "Installed";
+      btn.title = `Installed ${entry.file || "jar"}${entry.version ? ` (${entry.version})` : ""}. Click to reinstall or update.`;
+    } else {
+      btn.classList.remove("is-installed");
+      btn.textContent = "Install";
+      btn.title = "";
+    }
+  }
+
+  async function refreshInstalled(profile = getSelectedProfile()) {
+    state.installed = {};
+    if (!profile || !api?.mods?.installed) return;
+    try {
+      const res = await api.mods.installed({ profileId: profile.id });
+      if (res?.ok && res.entries) state.installed = res.entries;
+    } catch (_err) {
+      state.installed = {};
+    }
+  }
+
   function profileIconMarkup(icon, name) {
     const raw = String(icon || "").trim();
     // ignore old emoji/junk icons; accept short clean text
@@ -143,27 +195,56 @@
     if (el) el.textContent = `Status: ${text}`;
   }
 
+  let progressResetTimer = null;
   function setProgress(percent, label) {
     const p = Math.max(0, Math.min(100, Number(percent) || 0));
     const fill = $("launch-progress");
     const text = $("launch-progress-text");
+    const bar = $("statusbar");
     if (fill) fill.style.width = `${p}%`;
-    if (text) text.textContent = label || `${Math.round(p)}%`;
+    if (text) text.textContent = label || (p > 0 ? `${Math.round(p)}%` : "");
+    if (bar) bar.classList.toggle("is-busy", p > 0);
+
+    clearTimeout(progressResetTimer);
+    if (p >= 100) {
+      progressResetTimer = setTimeout(() => {
+        if (fill) fill.style.width = "0%";
+        if (text) text.textContent = "";
+        bar?.classList.remove("is-busy");
+      }, 3200);
+    }
   }
 
   function switchTab(tab) {
     $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${tab}`));
-    if (tab === "mods" && !state.modsLoaded) {
-      state.modsLoaded = true;
-      searchMods(true);
-      searchPacks(true);
+    if (tab === "mods") {
+      refreshInstalled().then(() => repaintInstalledBadges()).catch(() => {});
+      if (!state.modsLoaded) {
+        state.modsLoaded = true;
+        searchMods(true);
+        searchPacks(true);
+      }
     }
   }
 
   function getSelectedProfile() {
     if (!state.config) return null;
-    return (state.config.profiles || []).find((p) => p.id === state.selectedProfileId) || null;
+    const profiles = state.config.profiles || [];
+    let profile = profiles.find((p) => p.id === state.selectedProfileId) || null;
+    if (!profile) {
+      // Stale selection (deleted or imported profile) must never make installs
+      // silently do nothing. Fall back to the first real instance.
+      profile = profiles.find((p) => p.id === state.config.selectedProfileId)
+        || profiles[0]
+        || null;
+      if (profile) {
+        state.selectedProfileId = profile.id;
+        state.config.selectedProfileId = profile.id;
+        api?.config.set({ selectedProfileId: profile.id }).catch(() => {});
+      }
+    }
+    return profile;
   }
 
   function renderProfiles() {
@@ -262,7 +343,15 @@
       await api?.config.set({ selectedProfileId: id });
     }
     renderProfiles();
+    await refreshInstalled();
     renderBuiltinMods();
+    repaintInstalledBadges();
+  }
+
+  function repaintInstalledBadges() {
+    document.querySelectorAll("#mods-results [data-install]").forEach((btn) => {
+      paintInstalledBadge(btn.closest(".mod-card"), btn.getAttribute("data-install"));
+    });
   }
 
   async function deleteProfile(id) {
@@ -419,15 +508,27 @@
 
   async function addLocalModJar() {
     const p = getSelectedProfile();
-    if (!p) { log("Select an instance first."); return; }
+    if (!p) {
+      toast("Select an instance first, then add a mod file.", "error", 6000);
+      log("Select an instance first.");
+      return;
+    }
     const jarPath = await api?.dialog?.selectFile([{ name: "Mod JAR", extensions: ["jar"] }]);
     if (!jarPath) return;
-    const res = await api?.mods?.installLocal({ profileId: p.id, jarPath });
-    if (res?.ok) {
-      log(`Added mod: ${res.name}`);
-      refreshInstanceMods();
-    } else {
-      log(`Could not add mod: ${res?.message || "unknown error"}`);
+    toast("Copying mod file...", "info", 2200);
+    try {
+      const res = await api?.mods?.installLocal({ profileId: p.id, jarPath });
+      if (res?.ok) {
+        log(`Added mod: ${res.name}`);
+        toast(`Added ${res.name}`, "success", 5000);
+        refreshInstanceMods().catch(() => {});
+      } else {
+        throw new Error(res?.message || "unknown error");
+      }
+    } catch (err) {
+      const message = err?.message || String(err);
+      log(`Could not add mod: ${message}`);
+      toast(`Couldn't add that mod: ${message}`, "error", 8000);
     }
   }
 
@@ -719,13 +820,19 @@
             <button class="mini-btn" data-versions="${escapeHtml(mod.project_id)}">Versions</button>
             <button class="mini-btn" data-open="${escapeHtml(mod.slug || "")}">Open Page</button>
           </div>
+          <div class="mod-install" hidden data-project="${escapeHtml(mod.project_id)}">
+            <div class="mod-install-track"><div class="mod-install-fill"></div></div>
+            <span class="mod-install-label">starting...</span>
+          </div>
           <div class="mod-version-picker hidden" id="vp-${escapeHtml(mod.project_id)}"></div>
         `;
-        card.querySelector("[data-install]").addEventListener("click", () => installMod(mod));
+        const installButton = card.querySelector("[data-install]");
+        installButton.addEventListener("click", () => installMod(mod, "", installButton));
         card.querySelector("[data-versions]").addEventListener("click", () => toggleModVersions(mod, card));
         card.querySelector("[data-open]").addEventListener("click", () => {
           if (mod.slug) api.shell.openExternal(`https://modrinth.com/mod/${mod.slug}`);
         });
+        paintInstalledBadge(card, mod.project_id);
         results.appendChild(card);
       }
       updatePager("mods");
@@ -767,37 +874,117 @@
           </div>`;
       }).join("");
       box.querySelectorAll("[data-install-version]").forEach((btn) => {
-        btn.addEventListener("click", () => installMod(mod, btn.getAttribute("data-install-version")));
+        btn.addEventListener("click", () => installMod(mod, btn.getAttribute("data-install-version"), btn));
       });
     } catch (err) {
       box.innerHTML = `<div class="muted" style="font-size:12px;padding:8px 0;">Failed to load versions: ${escapeHtml(err.message || String(err))}</div>`;
     }
   }
 
-  async function installMod(mod, versionId = "") {
+  function beginInstallUi(projectId, button, card) {
+    const row = card?.querySelector(".mod-install") || null;
+    const fill = row?.querySelector(".mod-install-fill") || null;
+    const label = row?.querySelector(".mod-install-label") || null;
+    if (row) {
+      row.hidden = false;
+      row.dataset.state = "busy";
+      row.dataset.project = projectId || "";
+    }
+    if (fill) fill.style.width = "4%";
+    if (label) label.textContent = "starting...";
+    if (button) {
+      button.disabled = true;
+      button.classList.remove("is-installed", "is-failed");
+      button.classList.add("is-busy");
+      button.textContent = "Installing...";
+    }
+    if (projectId) state.downloads[projectId] = { row, fill, label, button, card };
+  }
+
+  function endInstallUi(projectId, result, text) {
+    const active = state.downloads[projectId];
+    if (!active) return;
+    if (active.row) active.row.dataset.state = result;
+    if (active.fill) active.fill.style.width = "100%";
+    if (active.label) active.label.textContent = text;
+    if (active.button) active.button.disabled = false;
+    if (active.row) {
+      const row = active.row;
+      const delay = result === "error" ? 9000 : 4200;
+      setTimeout(() => {
+        if (state.downloads[projectId] === active) return;
+        row.hidden = true;
+      }, delay);
+    }
+    delete state.downloads[projectId];
+  }
+
+  async function installMod(mod, versionId = "", trigger = null) {
     const profile = getSelectedProfile();
-    if (!profile) { log("Select an instance first."); return; }
-    log(`Installing ${mod.title} for ${profileDisplayName(profile)}...`);
-    setStatus(`installing ${mod.title}...`);
+    if (!profile) {
+      toast("Select an instance first, then install.", "error", 6000);
+      log("Select an instance first.");
+      return;
+    }
+    if (!api?.mods?.install) {
+      toast("The mod installer is unavailable in this build.", "error", 6000);
+      return;
+    }
+
+    const name = mod.title || mod.slug || "mod";
+    const card = trigger?.closest(".mod-card, .builtin-mod") || null;
+    const button = trigger || card?.querySelector("[data-install], [data-builtin-install]") || null;
+
+    beginInstallUi(mod.project_id, button, card);
+    log(`Installing ${name} for ${profileDisplayName(profile)}...`);
+    setStatus(`installing ${name}...`);
+    toast(`Installing ${name} for ${profileDisplayName(profile)}...`, "info", 2400);
+
     try {
       const res = await api.mods.install({
         profileId: profile.id,
         projectId: mod.project_id,
         slug: mod.slug,
+        title: name,
         gameVersion: profile.version,
         loader: profile.type === "vanilla" ? null : profile.type,
         versionId
       });
-      if (res?.ok) {
-        log(`Installed ${mod.title} -> ${res.fileName}`);
-        setStatus(`installed ${mod.title}.`);
-      } else {
-        log(`Install failed: ${res?.message || "unknown error"}`);
-        setStatus("mod install failed.");
+      if (!res?.ok) {
+        const reason = res?.message || "unknown error";
+        throw new Error(reason === "No compatible version found."
+          ? `no ${profile.type === "vanilla" ? "vanilla" : profile.type} build for Minecraft ${profile.version}`
+          : reason);
       }
+
+      state.installed[mod.project_id] = {
+        file: res.fileName,
+        title: name,
+        slug: mod.slug || null,
+        version: res.version,
+        at: Date.now()
+      };
+      endInstallUi(mod.project_id, "done", "installed");
+      setProgress(100, "");
+      paintInstalledBadge(card, mod.project_id);
+      log(`Installed ${name} -> ${res.fileName}`);
+      setStatus(`installed ${name}.`);
+      toast(`Installed ${name} \u2014 ${res.fileName}`, "success", 6000);
+      refreshInstanceMods().catch(() => {});
     } catch (err) {
-      log(`Install error: ${err.message || String(err)}`);
-      setStatus("mod install failed.");
+      const message = err?.message || String(err);
+      endInstallUi(mod.project_id, "error", "failed");
+      setProgress(0, "");
+      if (button) {
+        button.disabled = false;
+        button.classList.remove("is-busy");
+        button.classList.add("is-failed");
+        button.textContent = "Retry";
+        button.title = message;
+      }
+      log(`Install failed (${name}): ${message}`);
+      setStatus(`failed to install ${name}.`);
+      toast(`Couldn't install ${name}: ${message}`, "error", 9000);
     }
   }
 
@@ -848,8 +1035,12 @@
             <button class="btn-secondary btn-small" data-install-pack="${escapeHtml(pack.project_id)}">Install to Profile</button>
             <button class="mini-btn" data-open-pack="${escapeHtml(pack.slug || "")}">Open Page</button>
           </div>
+          <div class="mod-install" hidden data-project="${escapeHtml(pack.project_id)}">
+            <div class="mod-install-track"><div class="mod-install-fill"></div></div>
+            <span class="mod-install-label">starting...</span>
+          </div>
         `;
-        card.querySelector("[data-install-pack]").addEventListener("click", () => installPack(pack));
+        card.querySelector("[data-install-pack]").addEventListener("click", () => installPack(pack, card.querySelector("[data-install-pack]"), card));
         card.querySelector("[data-open-pack]").addEventListener("click", () => {
           if (pack.slug) api.shell.openExternal(`https://modrinth.com/modpack/${pack.slug}`);
         });
@@ -937,6 +1128,10 @@
           <button class="mini-btn" data-builtin-open="${escapeHtml(m.slug)}">Modrinth</button>
           <span class="builtin-status" id="builtin-status-${escapeHtml(m.slug)}"></span>
         </div>
+        <div class="mod-install" hidden>
+          <div class="mod-install-track"><div class="mod-install-fill"></div></div>
+          <span class="mod-install-label">starting...</span>
+        </div>
       </div>
     `).join("");
 
@@ -964,10 +1159,10 @@
     `;
     modsEl.prepend(companion);
     companion.querySelector("#btn-open-companion-folder")?.addEventListener("click", async () => {
-      const p = "C:\\Users\\blawy\\Downloads\\femboyclient\\companion-mod";
-      if (api?.shell?.openPath) {
-        const r = await api.shell.openPath(p);
-        if (!r?.ok) log(`Companion folder not found at ${p}`);
+      const r = await api?.companion?.openFolder?.();
+      if (!r?.ok) {
+        log(`Companion folder unavailable: ${r?.message || "not bundled"}`);
+        toast(r?.message || "Companion folder is not bundled in this build.", "error", 7000);
       }
     });
     companion.querySelector("#btn-sync-companion")?.addEventListener("click", async (e) => {
@@ -1011,34 +1206,39 @@
 
   async function installBuiltinMod(slug, btn) {
     const profile = getSelectedProfile();
-    if (!profile) { log("Select an instance first."); return; }
+    if (!profile) {
+      toast("Select an instance first, then install.", "error", 6000);
+      log("Select an instance first.");
+      return;
+    }
     const status = document.getElementById(`builtin-status-${slug}`);
-    if (btn) { btn.disabled = true; btn.textContent = "Installing..."; }
-    if (status) { status.textContent = "Installing..."; status.className = "builtin-status"; }
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.remove("is-installed", "is-failed");
+      btn.classList.add("is-busy");
+      btn.textContent = "Resolving...";
+    }
+    if (status) { status.textContent = "..."; status.className = "builtin-status"; }
     try {
       const project = await resolveProjectBySlug(slug);
       const projectId = project.project_id || project.id;
-      const realSlug = project.slug || slug;
-      const loader = profile.type === "vanilla" ? "" : profile.type;
-      log(`Installing ${project.title || realSlug}...`);
-      const res = await api.mods.install({
-        profileId: profile.id,
-        projectId,
-        slug: realSlug,
-        gameVersion: profile.version,
-        loader: loader || null
-      });
-      if (res?.ok) {
-        log(`Installed ${project.title || realSlug} -> ${res.fileName}`);
-        if (status) { status.textContent = "Installed"; status.className = "builtin-status installed"; }
-      } else {
-        throw new Error(res?.message || "install failed");
+      const title = project.title || slug;
+      if (btn) { btn.disabled = false; btn.classList.remove("is-busy"); }
+      await installMod({ project_id: projectId, slug: project.slug || slug, title }, "", btn);
+      if (status && state.installed[projectId]) {
+        status.textContent = "Installed";
+        status.className = "builtin-status installed";
       }
     } catch (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove("is-busy");
+        btn.classList.add("is-failed");
+        btn.textContent = "Retry";
+      }
+      if (status) { status.textContent = "Not found"; status.className = "builtin-status"; }
       log(`Built-in install failed (${slug}): ${err.message || String(err)}`);
-      if (status) { status.textContent = "Failed"; status.className = "builtin-status"; }
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = "Install"; }
+      toast(`Couldn't install ${slug}: ${err.message || String(err)}`, "error", 9000);
     }
   }
 
@@ -1056,33 +1256,52 @@
     if (btn) { btn.disabled = false; btn.textContent = "Install Pack"; }
   }
 
-  async function installPack(pack) {
+  async function installPack(pack, button = null, card = null) {
     const profile = getSelectedProfile();
-    if (!profile) { log("Select an instance first."); return; }
-    log(`Installing modpack ${pack.title} into ${profileDisplayName(profile)}...`);
-    setStatus(`installing modpack ${pack.title}...`);
+    if (!profile) {
+      toast("Select an instance first, then install a modpack.", "error", 6000);
+      log("Select an instance first.");
+      return;
+    }
+    const name = pack.title || pack.slug || "modpack";
+    beginInstallUi(pack.project_id, button, card);
+    log(`Installing modpack ${name} into ${profileDisplayName(profile)}...`);
+    setStatus(`installing modpack ${name}...`);
+    toast(`Installing modpack ${name}...`, "info", 2600);
     try {
       const res = await api.mods.installPack({
         profileId: profile.id,
         projectId: pack.project_id,
         slug: pack.slug,
+        title: name,
         gameVersion: $("packs-version").value.trim() || "",
         loader: $("packs-loader").value || ""
       });
-      if (res?.ok) {
-        log(`Modpack installed: ${pack.title} (${res.version || "unknown version"})`);
-        if (res.dependencies?.minecraft) log(`Modpack Minecraft version: ${res.dependencies.minecraft}`);
-        setStatus(`modpack installed: ${pack.title}.`);
-        // refresh config because main may have updated profile version/loader
-        state.config = await api.config.get();
-        renderProfiles();
-      } else {
-        log(`Modpack install failed: ${res?.message || "unknown error"}`);
-        setStatus("modpack install failed.");
-      }
+      if (!res?.ok) throw new Error(res?.message || "unknown error");
+      endInstallUi(pack.project_id, "done", "installed");
+      log(`Modpack installed: ${name} (${res.version || "unknown version"})`);
+      if (res.dependencies?.minecraft) log(`Modpack Minecraft version: ${res.dependencies.minecraft}`);
+      setStatus(`modpack installed: ${name}.`);
+      toast(`Installed modpack ${name}`, "success", 7000);
+      // refresh config because main may have updated profile version/loader
+      state.config = await api.config.get();
+      state.selectedProfileId = state.config.selectedProfileId || state.selectedProfileId;
+      renderProfiles();
+      await refreshInstalled();
+      refreshInstanceMods().catch(() => {});
     } catch (err) {
-      log(`Modpack install error: ${err.message || String(err)}`);
+      const message = err?.message || String(err);
+      endInstallUi(pack.project_id, "error", "failed");
+      if (button) {
+        button.disabled = false;
+        button.classList.remove("is-busy");
+        button.classList.add("is-failed");
+        button.textContent = "Retry";
+        button.title = message;
+      }
+      log(`Modpack install error: ${message}`);
       setStatus("modpack install failed.");
+      toast(`Couldn't install ${name}: ${message}`, "error", 9000);
     }
   }
 
@@ -1296,8 +1515,34 @@
       setStatus("launch error.");
       log(`Error: ${payload?.message || "unknown"}`);
     });
+    const lastLog = new Map();
     api?.mods.onProgress((p) => {
-      if (p?.label) log(p.label);
+      if (!p) return;
+      const projectId = p.projectId || null;
+      const active = projectId ? state.downloads[projectId] : null;
+      const percent = Math.max(0, Math.min(100, Number(p.percent) || 0));
+
+      if (active) {
+        if (active.fill) active.fill.style.width = `${Math.max(4, percent)}%`;
+        if (active.label) {
+          const phase = p.phase === "resolve" ? "finding version"
+            : p.phase === "done" ? "installed"
+            : `downloading ${Math.round(percent)}%`;
+          active.label.textContent = phase;
+        }
+        if (active.row && p.phase) active.row.dataset.state = p.phase === "done" ? "done" : "busy";
+        setProgress(percent, p.phase === "done" ? "" : null);
+      }
+
+      // The downloader emits a tick per chunk; only surface label changes so the
+      // log stays readable instead of filling with 100 percent rows.
+      if (p.label && p.phase !== "download") {
+        const key = projectId || "_";
+        if (lastLog.get(key) !== p.label) {
+          lastLog.set(key, p.label);
+          log(p.label);
+        }
+      }
     });
     api?.config.onUpdated?.((cfg) => {
       if (cfg) {
@@ -1394,6 +1639,7 @@
     state.selectedProfileId = state.config.selectedProfileId || state.config.profiles?.[0]?.id || null;
     fillSettings();
     renderProfiles();
+    await refreshInstalled();
     renderBuiltinMods();
     await refreshAccount();
     await paintVersion();

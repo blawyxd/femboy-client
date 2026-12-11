@@ -5,6 +5,71 @@ const extract = require("extract-zip");
 
 const MODRINTH_API = "https://api.modrinth.com/v2";
 const UA = "killywilliy/femboy-client/0.1.0 (local launcher)";
+const MANIFEST_NAME = ".femboy-installed.json";
+
+function manifestPath(gameDir) {
+  return path.join(gameDir, "mods", MANIFEST_NAME);
+}
+
+function readManifest(gameDir) {
+  try {
+    const file = manifestPath(gameDir);
+    if (!fs.existsSync(file)) return {};
+    const data = JSON.parse(fs.readFileSync(file, "utf-8"));
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  } catch (_e) {
+    return {};
+  }
+}
+
+function writeManifest(gameDir, data) {
+  try {
+    const file = manifestPath(gameDir);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf-8");
+  } catch (_e) {}
+}
+
+function recordInstalled(gameDir, projectId, entry) {
+  if (!gameDir || !projectId) return;
+  const manifest = readManifest(gameDir);
+  manifest[projectId] = {
+    file: entry.file || null,
+    title: entry.title || null,
+    slug: entry.slug || null,
+    version: entry.version || null,
+    versionId: entry.versionId || null,
+    at: Date.now()
+  };
+  writeManifest(gameDir, manifest);
+}
+
+function getInstalledMods({ gameDir } = {}) {
+  if (!gameDir) return { ok: false, entries: {} };
+  const manifest = readManifest(gameDir);
+  const modsDir = path.join(gameDir, "mods");
+  const entries = {};
+  let changed = false;
+
+  for (const [projectId, entry] of Object.entries(manifest)) {
+    if (!entry || typeof entry !== "object") {
+      changed = true;
+      continue;
+    }
+    if (entry.file) {
+      const jar = path.join(modsDir, entry.file);
+      const disabled = `${jar}.disabled`;
+      if (!fs.existsSync(jar) && !fs.existsSync(disabled)) {
+        changed = true;
+        continue;
+      }
+    }
+    entries[projectId] = entry;
+  }
+
+  if (changed) writeManifest(gameDir, entries);
+  return { ok: true, entries, modsDir };
+}
 
 async function searchProjects({ query = "", loader = "", version = "", projectType = "mod", limit = 24, offset = 0, index = "" }) {
   const facets = [[`project_type:${projectType}`]];
@@ -92,6 +157,7 @@ async function downloadFile(url, destPath, onProgress, labelName) {
       downloaded += chunk.length;
       if (total > 0) {
         onProgress?.({
+          phase: "download",
           percent: (downloaded / total) * 100,
           downloaded,
           total,
@@ -107,10 +173,19 @@ async function downloadFile(url, destPath, onProgress, labelName) {
   return destPath;
 }
 
-async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gameDir, versionId = "" }, onProgress) {
+async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gameDir, versionId = "", title = "" }, onProgress) {
   if (!projectId) throw new Error("Missing projectId");
   if (!gameDir) throw new Error("Missing gameDir");
 
+  // Tag every progress tick with the project so the renderer can paint the card
+  // that actually started this download.
+  const report = (payload) => {
+    try {
+      onProgress?.({ projectId, ...payload });
+    } catch (_e) {}
+  };
+
+  report({ percent: 0, phase: "resolve", label: "Checking compatible versions..." });
   const versions = await getProjectVersions({ projectId, loader, gameVersion });
   let best = null;
   if (versionId) {
@@ -126,16 +201,25 @@ async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gam
   fs.mkdirSync(modsDir, { recursive: true });
   const dest = path.join(modsDir, file.filename);
 
-  onProgress?.({ percent: 0, label: `Starting download: ${file.filename}` });
-  await downloadFile(file.url, dest, onProgress, file.filename);
-  removeDuplicateModJars(dest, onProgress);
-  onProgress?.({ percent: 100, label: `Installed ${file.filename}` });
+  report({ percent: 0, phase: "download", label: `Starting download: ${file.filename}` });
+  await downloadFile(file.url, dest, report, file.filename);
+  removeDuplicateModJars(dest, report);
+  report({ percent: 100, phase: "done", label: `Installed ${file.filename}` });
+
+  recordInstalled(gameDir, projectId, {
+    file: file.filename,
+    title: title || null,
+    slug: slug || null,
+    version: best.version_number,
+    versionId: best.id
+  });
 
   return {
     ok: true,
     fileName: file.filename,
     path: dest,
     version: best.version_number,
+    versionId: best.id,
     projectId,
     slug: slug || null
   };
@@ -170,9 +254,25 @@ function removeDuplicateModJars(destPath, onProgress) {
       const otherBase = modBaseName(entry.name);
       if (otherBase === incomingBase) {
         fs.rmSync(path.join(dir, entry.name), { force: true });
-        onProgress?.({ label: `Removed old duplicate: ${entry.name}` });
+        onProgress?.({ label: `Replaced old ${entry.name} with ${base}` });
+        forgetInstalledFile(dir, entry.name);
       }
     }
+  } catch (_e) {}
+}
+
+function forgetInstalledFile(modsDir, fileName) {
+  try {
+    const gameDir = path.dirname(modsDir);
+    const manifest = readManifest(gameDir);
+    let changed = false;
+    for (const [projectId, entry] of Object.entries(manifest)) {
+      if (entry && entry.file && String(entry.file).toLowerCase() === String(fileName).toLowerCase()) {
+        delete manifest[projectId];
+        changed = true;
+      }
+    }
+    if (changed) writeManifest(gameDir, manifest);
   } catch (_e) {}
 }
 
@@ -180,7 +280,13 @@ async function installModpack({ projectId, slug, gameVersion = "", loader = "", 
   if (!projectId) throw new Error("Missing projectId");
   if (!gameDir) throw new Error("Missing gameDir");
 
-  onProgress?.({ label: "Fetching modpack versions..." });
+  const report = (payload) => {
+    try {
+      onProgress?.({ projectId, ...payload });
+    } catch (_e) {}
+  };
+
+  report({ phase: "resolve", label: "Fetching modpack versions..." });
   const versions = await getProjectVersions({ projectId, loader, gameVersion });
   const best = pickBestVersion(versions, { loader, gameVersion });
   if (!best) return { ok: false, message: "No compatible modpack version found." };
@@ -192,13 +298,13 @@ async function installModpack({ projectId, slug, gameVersion = "", loader = "", 
   fs.mkdirSync(tmpDir, { recursive: true });
   const mrpackPath = path.join(tmpDir, file.filename || `${slug || "modpack"}.mrpack`);
 
-  onProgress?.({ label: `Downloading modpack ${file.filename}...` });
-  await downloadFile(file.url, mrpackPath, onProgress, file.filename);
+  report({ label: `Downloading modpack ${file.filename}...` });
+  await downloadFile(file.url, mrpackPath, report, file.filename);
 
   const extractDir = path.join(tmpDir, "extracted");
   fs.rmSync(extractDir, { recursive: true, force: true });
   fs.mkdirSync(extractDir, { recursive: true });
-  onProgress?.({ label: "Extracting modpack..." });
+  report({ label: "Extracting modpack..." });
   await extract(mrpackPath, { dir: extractDir });
 
   const indexPath = path.join(extractDir, "modrinth.index.json");
@@ -222,12 +328,12 @@ async function installModpack({ projectId, slug, gameVersion = "", loader = "", 
       const dest = safeJoin(gameDir, rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       done++;
-      onProgress?.({ label: `Downloading modpack file ${done}/${total}: ${path.basename(rel)}`, percent: (done / total) * 100 });
+      report({ phase: "download", label: `Downloading modpack file ${done}/${total}: ${path.basename(rel)}`, percent: (done / total) * 100 });
       try {
         await downloadFile(url, dest, null, path.basename(rel));
-        removeDuplicateModJars(dest, onProgress);
+        removeDuplicateModJars(dest, report);
       } catch (err) {
-        onProgress?.({ label: `Skipped ${path.basename(rel)}: ${err.message}` });
+        report({ label: `Skipped ${path.basename(rel)}: ${err.message}` });
       }
     }
   }
@@ -236,7 +342,7 @@ async function installModpack({ projectId, slug, gameVersion = "", loader = "", 
   for (const folder of ["overrides", "client-overrides"]) {
     const src = path.join(extractDir, folder);
     if (!fs.existsSync(src)) continue;
-    onProgress?.({ label: `Applying ${folder}...` });
+    report({ label: `Applying ${folder}...` });
     copyDir(src, gameDir);
   }
 
@@ -268,7 +374,7 @@ function copyDir(src, dest) {
   }
 }
 
-module.exports = { searchMods, searchModpacks, getProjectVersions, getProject, downloadMod, installModpack };
+module.exports = { searchMods, searchModpacks, getProjectVersions, getProject, downloadMod, installModpack, getInstalledMods };
 
 
 

@@ -402,6 +402,12 @@
             <button class="btn-secondary" id="btn-reset-settings">Reset Defaults</button>
           </div>
         </section>
+        <div class="statusbar" id="statusbar">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="launch-status" class="status-text">Status: idle</span>
+          <div class="status-progress"><div id="launch-progress" class="status-progress-fill"></div></div>
+          <span id="launch-progress-text" class="status-progress-text">0%</span>
+        </div>
       </main>
     </div>
   </div>
@@ -468,6 +474,8 @@
       </div>
     </div>
   </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="./app.js"></script>
 </body>

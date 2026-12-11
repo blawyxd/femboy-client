@@ -6,7 +6,7 @@ if (process.platform === "win32") {
   app.setAppUserModelId("dev.femboy.client");
 }
 const { launchMinecraft, cancelLaunch, ensureBundledCompanionMod, findBundledCompanionJar, ensureFabricApi } = require("./launcher");
-const { searchMods, searchModpacks, getProjectVersions, getProject, downloadMod, installModpack } = require("./modrinth");
+const { searchMods, searchModpacks, getProjectVersions, getProject, downloadMod, installModpack, getInstalledMods } = require("./modrinth");
 const { loadConfig, saveConfig, defaultConfig } = require("./config");
 const { loginMicrosoft, clearAccount, getStoredAccount, sanitizeAccount } = require("./auth");
 const { setupAutoUpdater } = require("./updater");
@@ -195,6 +195,15 @@ ipcMain.handle("mods:search", async (_e, args) => searchMods(args || {}));
 ipcMain.handle("modpacks:search", async (_e, args) => searchModpacks(args || {}));
 ipcMain.handle("mods:versions", async (_e, args) => getProjectVersions(args || {}));
 ipcMain.handle("mods:project", async (_e, args) => getProject(args?.projectId || args?.slug || ""));
+ipcMain.handle("mods:installed", async (_e, args) => {
+  const cfg = loadConfig();
+  const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId)
+    || (cfg.profiles || []).find((p) => p.id === cfg.selectedProfileId)
+    || (cfg.profiles || [])[0];
+  const gameDir = profile?.gameDir || cfg.gameDir;
+  if (!gameDir) return { ok: false, entries: {} };
+  return getInstalledMods({ gameDir });
+});
 ipcMain.handle("mods:install", async (_e, args) => {
   const cfg = loadConfig();
   const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId) || (cfg.profiles || [])[0];
@@ -285,11 +294,37 @@ ipcMain.handle("companion:sync", async () => {
 
 ipcMain.handle("companion:status", async () => {
   try {
-    const jar = findBundledCompanionJar ? findBundledCompanionJar() : null;
-    return { ok: true, bundled: !!jar, path: jar || null };
+    const dirs = [];
+    if (app.isPackaged) dirs.push(path.join(process.resourcesPath, "companion-mod"));
+    dirs.push(path.resolve(__dirname, "..", "..", "companion-mod", "build", "libs"));
+    for (const dir of dirs) {
+      try {
+        if (!fs.existsSync(dir)) continue;
+        const jar = fs.readdirSync(dir)
+          .filter((name) => /^femboy-companion.*\.jar$/i.test(name))
+          .map((name) => path.join(dir, name))
+          .find((file) => fs.statSync(file).isFile());
+        if (jar) return { ok: true, bundled: true, path: jar };
+      } catch (_e) {}
+    }
+    return { ok: true, bundled: false, path: null };
   } catch (err) {
-    return { ok: false, message: err?.message || String(err) };
+    return { ok: false, bundled: false, message: err?.message || String(err) };
   }
+});
+
+ipcMain.handle("companion:openFolder", async () => {
+  const dirs = [];
+  if (app.isPackaged) dirs.push(path.join(process.resourcesPath, "companion-mod"));
+  dirs.push(path.resolve(__dirname, "..", "..", "companion-mod"));
+  for (const dir of dirs) {
+    try {
+      if (!fs.existsSync(dir)) continue;
+      const res = await shell.openPath(dir);
+      return res ? { ok: false, message: res } : { ok: true, path: dir };
+    } catch (_e) {}
+  }
+  return { ok: false, message: "Companion folder is not bundled in this build." };
 });
 
 // App info

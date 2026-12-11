@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld("femboy", {
     versions: (args) => ipcRenderer.invoke("mods:versions", args),
     project: (args) => ipcRenderer.invoke("mods:project", args),
     install: (args) => ipcRenderer.invoke("mods:install", args),
+    installed: (args) => ipcRenderer.invoke("mods:installed", args),
     installPack: (args) => ipcRenderer.invoke("modpacks:install", args),
     installLocal: (args) => ipcRenderer.invoke("mods:installLocal", args),
     onProgress: (handler) => on("mods:progress", handler)
@@ -55,6 +56,7 @@ contextBridge.exposeInMainWorld("femboy", {
   },
   companion: {
     sync: () => ipcRenderer.invoke("companion:sync"),
+    openFolder: () => ipcRenderer.invoke("companion:openFolder"),
     status: () => ipcRenderer.invoke("companion:status")
   },
   app: {
