@@ -1188,22 +1188,22 @@
         log("Restarting to install the downloaded update...");
         try {
           const r = await api?.updates?.install();
-          if (r && r.ok === false) log(`Install failed: ${r.message || "unknown error"}`);
+          if (r && r.ok === false) log(`Install failed: ${r.message || "Unknown error."}`);
         } catch (e) {
           log(`Install failed: ${e?.message || String(e)}`);
         }
         return;
       }
       log("Checking for updates...");
-      setStatus("checking for updates...");
+      setStatus("Checking for updates...");
       try {
         const r = await api?.updates?.check();
         if (r && r.ok === false) {
           if (r.disabled) {
-            log(`Auto-update off (${r.reason || "unsupported build"}).`);
-            setStatus("auto-update unavailable in this build.");
+            log(`Automatic updates are disabled (${r.reason || "unsupported build"}).`);
+            setStatus("Automatic updates are unavailable in this build.");
           } else {
-            log(`Update check failed: ${r.message || "unknown error"}`);
+            log(`Update check failed: ${r.message || "Unknown error."}`);
           }
         }
       } catch (e) {
@@ -1260,20 +1260,32 @@
       const el = $("update-status");
       if (!el) return;
       const tag = state.appVersion ? `v${state.appVersion}` : "Femboy Client";
-      if (p?.status === "checking") { el.textContent = "Checking for updates..."; }
-      else if (p?.status === "available") { el.textContent = `Update ${p.version || ""} available`; log(`Update available: v${p.version || "?"} (downloading...)`); }
-      else if (p?.status === "downloading") { el.textContent = `Downloading update ${p.percent || 0}%`; }
-      else if (p?.status === "downloaded") {
+      if (p?.status === "checking") {
+        el.textContent = "Checking for updates...";
+      } else if (p?.status === "available") {
+        el.textContent = `Update ${p.version || ""} available`.trim();
+        log(`Update available: v${p.version || "unknown"} (downloading).`);
+      } else if (p?.status === "downloading") {
+        el.textContent = `Downloading update ${p.percent || 0}%`;
+      } else if (p?.status === "downloaded") {
         state.updateReady = true;
-        el.textContent = `Update ${p.version || ""} ready — installs on exit`;
-        log(`Update v${p.version || "?"} downloaded. It installs when you close the client.`);
+        el.textContent = `Update ${p.version || ""} ready to install`.trim();
+        log(`Update v${p.version || "unknown"} downloaded. Install it from the About tab when ready.`);
         const btn = $("btn-check-updates");
-        if (btn) btn.textContent = "Restart & Install";
+        if (btn) btn.textContent = "Install and Restart";
+      } else if (p?.status === "up-to-date") {
+        el.textContent = tag;
+        log("You are on the latest version.");
+      } else if (p?.status === "disabled") {
+        el.textContent = tag;
+        const reason = p.reason || "unsupported build";
+        log(`Automatic updates are disabled (${reason}).`);
+      } else if (p?.status === "log") {
+        if (p.message) log(p.message);
+      } else if (p?.status === "error") {
+        el.textContent = tag;
+        log(`Update error: ${p.message || "Unknown error."}`);
       }
-      else if (p?.status === "up-to-date") { el.textContent = tag; log("You're on the latest version."); }
-      else if (p?.status === "disabled") { el.textContent = tag; log(`Auto-update off (${p.reason || "unsupported build"}).`); }
-      else if (p?.status === "log") { if (p.message) log(`[updater] ${p.message}`); }
-      else if (p?.status === "error") { el.textContent = tag; log(`Update error: ${p.message || "unknown"}`); }
     });
   }
 
@@ -1294,11 +1306,11 @@
       if (s?.downloadedVersion) {
         state.updateReady = true;
         const el = $("update-status");
-        if (el) el.textContent = `Update ${s.downloadedVersion} ready — installs on exit`;
+        if (el) el.textContent = `Update ${s.downloadedVersion} ready to install`;
         const btn = $("btn-check-updates");
-        if (btn) btn.textContent = "Restart & Install";
+        if (btn) btn.textContent = "Install and Restart";
       } else if (s?.disabled) {
-        log(`Auto-update off (${s.reason || "unsupported build"}).`);
+        log(`Automatic updates are disabled (${s.reason || "unsupported build"}).`);
       }
     } catch (_err) {
       /* status is best-effort */
