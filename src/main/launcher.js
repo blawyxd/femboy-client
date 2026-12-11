@@ -1,5 +1,6 @@
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const axios = require("axios");
 const extract = require("extract-zip");
@@ -243,56 +244,43 @@ function resolveJavaPath(configured, onStatus, requiredMajor = 8) {
 function companionJarNameForMc(mcVersion) {
   const v = normalizeVersion(mcVersion);
   const exact = {
-    "26.3": "femboy-companion-mc26.3.jar",
-    "26.2": "femboy-companion-mc26.2.jar",
-    "26.1.2": "femboy-companion-mc26.1.2.jar",
     "1.21.11": "femboy-companion-mc1.21.11.jar",
-    "1.21.10": "femboy-companion-mc1.21.10.jar",
-    "1.21.1": "femboy-companion-mc1.21.1.jar",
-    "1.8.9": "femboy-companion-mc1.8.9.jar"
+    "1.21.10": "femboy-companion-mc1.21.10.jar"
   };
-  if (exact[v]) return exact[v];
-  if (v.startsWith("26.")) return "femboy-companion-mc26.1.2.jar";
-  if (v.startsWith("1.21")) return "femboy-companion-mc1.21.1.jar";
-  return null;
+  // Never fall back to another version's jar: the mod's fabric.mod.json pins the
+  // exact Minecraft version, so a mismatched jar only produces a load error.
+  return exact[v] || null;
 }
 
 function findBundledCompanionJar(mcVersion) {
-  const candidates = [];
   const versioned = companionJarNameForMc(mcVersion);
+  if (!versioned) return null;
+
+  const candidates = [];
   try {
     if (app && app.isPackaged) {
-      if (versioned) candidates.push(path.join(process.resourcesPath, "companion-mod", versioned));
-      candidates.push(path.join(process.resourcesPath, "companion-mod", "femboy-companion.jar"));
-      candidates.push(path.join(process.resourcesPath, "assets", "femboy-companion.jar"));
+      candidates.push(path.join(process.resourcesPath, "companion-mod", versioned));
+      candidates.push(path.join(process.resourcesPath, "assets", versioned));
     }
   } catch (_e) {}
 
   // Dev / workspace locations
   const devRoot = path.resolve(__dirname, "..", "..");
-  if (versioned) {
-    candidates.push(path.join(devRoot, "companion-mod", "build", "libs", versioned));
-    candidates.push(path.join(devRoot, "src", "renderer", "assets", versioned));
-  }
-  candidates.push(path.join(devRoot, "companion-mod", "build", "libs", "femboy-companion.jar"));
-  candidates.push(path.join(devRoot, "src", "renderer", "assets", "femboy-companion.jar"));
-
-  // Fallback: any non-sources jar in build/libs
-  try {
-    const libs = path.join(devRoot, "companion-mod", "build", "libs");
-    if (fs.existsSync(libs)) {
-      for (const name of fs.readdirSync(libs)) {
-        if (/^femboy-companion.*\.jar$/i.test(name) && !/sources/i.test(name)) {
-          candidates.push(path.join(libs, name));
-        }
-      }
-    }
-  } catch (_e) {}
+  candidates.push(path.join(devRoot, "companion-mod", "build", "libs", versioned));
+  candidates.push(path.join(devRoot, "src", "renderer", "assets", versioned));
 
   for (const p of candidates) {
     try { if (p && fs.existsSync(p) && fs.statSync(p).isFile()) return p; } catch (_e) {}
   }
   return null;
+}
+
+function fileDigest(filePath) {
+  try {
+    return crypto.createHash("sha1").update(fs.readFileSync(filePath)).digest("hex");
+  } catch (_e) {
+    return null;
+  }
 }
 
 function hasModJar(modsDir, patterns) {
@@ -360,10 +348,22 @@ async function ensureFabricApi(gameDir, mcVersion, loader, onStatus) {
 function ensureBundledCompanionMod(gameDir, onStatus, mcVersion) {
   try {
     const jar = findBundledCompanionJar(mcVersion);
-    if (!jar) return { ok: false, reason: "not-found" };
     const modsDir = path.join(gameDir, "mods");
-    ensureDir(modsDir);
     const dest = path.join(modsDir, "femboy-companion.jar");
+
+    if (!jar) {
+      // No build for this Minecraft version: make sure we do not leave an old jar
+      // behind that would fail its own version check.
+      try {
+        if (fs.existsSync(dest)) {
+          fs.rmSync(dest, { force: true });
+          onStatus?.("Femboy Companion mod removed (no build for this Minecraft version).");
+        }
+      } catch (_e) {}
+      return { ok: false, reason: "not-found" };
+    }
+
+    ensureDir(modsDir);
 
     // Remove older versioned copies we may have dropped before
     try {
@@ -383,8 +383,11 @@ function ensureBundledCompanionMod(gameDir, onStatus, mcVersion) {
     let shouldCopy = true;
     if (fs.existsSync(dest)) {
       const dstStat = fs.statSync(dest);
-      // copy when size differs or source is newer
-      shouldCopy = dstStat.size !== srcStat.size || srcStat.mtimeMs > dstStat.mtimeMs;
+      // copy when the bytes differ, or when size/mtime/version moved on
+      shouldCopy =
+        dstStat.size !== srcStat.size ||
+        srcStat.mtimeMs > dstStat.mtimeMs ||
+        fileDigest(jar) !== fileDigest(dest);
     }
     if (shouldCopy) {
       fs.copyFileSync(jar, dest);

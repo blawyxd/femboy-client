@@ -16,17 +16,15 @@ public class FemboyCompanionClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        openMenuKey = KeyBindingHelper.registerKeyBinding(KeyBindingCompat.create(
                 "key.femboy-companion.open_menu",
                 InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
-                "category.femboy-companion"
+                GLFW.GLFW_KEY_RIGHT_SHIFT
         ));
-        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        zoomKey = KeyBindingHelper.registerKeyBinding(KeyBindingCompat.create(
                 "key.femboy-companion.zoom",
                 InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_C,
-                "category.femboy-companion"
+                GLFW.GLFW_KEY_C
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

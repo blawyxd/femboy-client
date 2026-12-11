@@ -30,6 +30,17 @@ npm run release
 
 Bumps the patch version, rebuilds clean, commits the version bump, pushes, and creates a GitHub release with the installer, portable exe, blockmap, and `latest.yml` for auto-update.
 
+## Companion mod
+`companion-mod/` holds the built-in in-game menu/HUD mod that the launcher drops into Fabric instances. It is built for 1.21.11 and compiled against Java 21 bytecode:
+
+```bash
+cd companion-mod
+gradle build
+cp build/libs/femboy-companion-0.3.0.jar build/libs/femboy-companion-mc1.21.11.jar
+```
+
+The jar lands in `build/libs/femboy-companion-mc1.21.11.jar`, which is the file `electron-builder` packs and the launcher copies into `mods/`. Loom 1.20 needs a Java 25 runtime for Gradle itself; the mod still targets Java 21 so the launcher's bundled JRE can run it.
+
 ## Notes
 - This launcher uses offline/local username auth by default (`Authenticator.getAuth(username)`).
 - Microsoft login can be added later via `msmc` (dependency already included).

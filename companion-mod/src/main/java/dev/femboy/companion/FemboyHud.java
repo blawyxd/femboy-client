@@ -50,10 +50,9 @@ public final class FemboyHud {
         if (client.options.hudHidden) return;
 
         List<String> lines = new ArrayList<>();
-        lines.add("\u00A7d\u00A7lFemboy Client\u00A7r \u00A77v0.2.0");
+        lines.add("\u00A7d\u00A7lFemboy Client\u00A7r \u00A77v0.3.0");
         if (FemboySettings.fps) {
-            String fps = client.fpsDebugString.split(" ", 2)[0];
-            lines.add("\u00A7fFPS: \u00A7d" + fps);
+            lines.add("\u00A7fFPS: \u00A7d" + currentFps(client));
         }
         if (FemboySettings.coords) {
             int x = (int) Math.floor(client.player.getX());
@@ -100,5 +99,32 @@ public final class FemboyHud {
             int bw = client.textRenderer.getWidth(badge);
             context.drawTextWithShadow(client.textRenderer, badge, sw - bw - 6, sh - 12, 0xFFFFFFFF);
         }
+    }
+
+    private static java.lang.reflect.Method fpsMethod;
+    private static java.lang.reflect.Field fpsField;
+    private static boolean fpsResolved;
+
+    private static String currentFps(MinecraftClient client) {
+        if (!fpsResolved) {
+            fpsResolved = true;
+            try {
+                fpsMethod = MinecraftClient.class.getMethod("getCurrentFps");
+            } catch (NoSuchMethodException ignored) {
+                try {
+                    fpsField = MinecraftClient.class.getField("fpsDebugString");
+                } catch (NoSuchFieldException ignoredToo) {
+                }
+            }
+        }
+        try {
+            if (fpsMethod != null) return String.valueOf(fpsMethod.invoke(client));
+            if (fpsField != null) {
+                Object debug = fpsField.get(client);
+                if (debug != null) return String.valueOf(debug).split(" ", 2)[0];
+            }
+        } catch (ReflectiveOperationException ignored) {
+        }
+        return "?";
     }
 }
