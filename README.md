@@ -36,7 +36,7 @@ Bumps the patch version, rebuilds clean, commits the version bump, pushes, and c
 ```bash
 cd companion-mod
 gradle build
-cp build/libs/femboy-companion-0.3.0.jar build/libs/femboy-companion-mc1.21.11.jar
+cp build/libs/femboy-companion-0.4.0.jar build/libs/femboy-companion-mc1.21.11.jar
 ```
 
 The jar lands in `build/libs/femboy-companion-mc1.21.11.jar`, which is the file `electron-builder` packs and the launcher copies into `mods/`. Loom 1.20 needs a Java 25 runtime for Gradle itself; the mod still targets Java 21 so the launcher's bundled JRE can run it.

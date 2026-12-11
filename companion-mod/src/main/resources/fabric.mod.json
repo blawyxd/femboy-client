@@ -3,7 +3,7 @@
   "id": "femboy-companion",
   "version": "${version}",
   "name": "Femboy Client Companion",
-  "description": "Built-in Femboy Client in-game menu and HUD modules (FPS, coords, fullbright, zoom, toggle sprint, and more).",
+  "description": "Built-in Femboy Client in-game menu and HUD modules: FPS, ping, memory, coords, direction, clock, day counter, playtime, stopwatch, CPS, keystrokes, armor status, potion effects, cooldowns, reach, combo, TNT timer, fullbright, no hurt cam, FOV override, toggle sprint/sneak and zoom.",
   "authors": ["Femboy Client"],
   "license": "MIT",
   "environment": "client",
