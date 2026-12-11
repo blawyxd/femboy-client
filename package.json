@@ -10,6 +10,7 @@
     "dev": "electron .",
     "pack": "electron-builder --dir",
     "dist": "node scripts/release.js --build-only",
+    "clean:dist": "node scripts/release.js --clean-only",
     "release": "node scripts/release.js"
   },
   "dependencies": {

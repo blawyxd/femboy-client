@@ -60,6 +60,58 @@ function validateVersion(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`Invalid version "${version}".`);
 }
 
+function cleanDirectory(dir) {
+  if (!fs.existsSync(dir)) return [];
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return [];
+  } catch (_err) {
+    const leftovers = [];
+    for (const name of fs.readdirSync(dir)) {
+      try {
+        fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+      } catch (_) {
+        leftovers.push(name);
+      }
+    }
+    return leftovers;
+  }
+}
+
+function pruneReleaseFiles(version) {
+  if (!fs.existsSync(distDir)) return [];
+  const keep = new Set([
+    `Femboy-Client-Setup-${version}.exe`,
+    `Femboy-Client-Setup-${version}.exe.blockmap`,
+    `Femboy-Client-${version}-x64.exe`,
+    "latest.yml",
+    "builder-debug.yml",
+    "win-unpacked"
+  ]);
+  const leftovers = [];
+  for (const name of fs.readdirSync(distDir)) {
+    if (keep.has(name)) continue;
+    try {
+      fs.rmSync(path.join(distDir, name), { recursive: true, force: true });
+    } catch (_) {
+      leftovers.push(name);
+    }
+  }
+  return leftovers;
+}
+
+if (argv.includes("--clean-only")) {
+  const version = readJson(pkgPath).version;
+  const leftovers = pruneReleaseFiles(version);
+  if (leftovers.length) {
+    console.error(`release: still locked: ${leftovers.join(", ")}`);
+    console.error("release: close the installer/app using them and run npm run clean:dist again.");
+    process.exit(1);
+  }
+  console.log(`release: dist now contains only v${version} artifacts.`);
+  process.exit(0);
+}
+
 const pkg = readJson(pkgPath);
 const currentVersion = pkg.version;
 const nextVersion = buildOnly ? currentVersion : versionArg || bumpPatch(currentVersion);
@@ -90,15 +142,20 @@ if (!buildOnly) {
   }
 }
 
-try {
-  fs.rmSync(distDir, { recursive: true, force: true });
-} catch (err) {
-  fail(`could not clean dist (${err.code || err.message}). close Femboy Client and retry.`);
+const cleanLeftovers = cleanDirectory(distDir);
+if (cleanLeftovers.length) {
+  console.warn(`release: locked files left in dist: ${cleanLeftovers.join(", ")}`);
 }
 
 const builderCli = path.join(root, "node_modules", "electron-builder", "cli.js");
 if (!fs.existsSync(builderCli)) fail("electron-builder is not installed. run npm install.");
 run(process.execPath, [builderCli, "--win", "--publish", "never"]);
+
+const pruneLeftovers = pruneReleaseFiles(nextVersion);
+if (pruneLeftovers.length) {
+  console.warn(`release: could not remove locked old files: ${pruneLeftovers.join(", ")}`);
+  console.warn("release: close the installer/app using them, then run npm run clean:dist");
+}
 
 const setup = path.join(distDir, `Femboy-Client-Setup-${nextVersion}.exe`);
 const blockmap = `${setup}.blockmap`;
