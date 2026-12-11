@@ -429,7 +429,12 @@ public class FemboyMenuScreen extends Screen {
         long now = System.currentTimeMillis();
         float pulse = (float) ((Math.sin(now / 620.0) + 1.0) / 2.0);
 
-        context.fill(0, 0, this.width, this.height, 0x70100A12);
+        int bgTop = FemboyTheme.lerp(FemboyTheme.current().panelTop, 0xFF07050A, 0.55F);
+        int bgBottom = FemboyTheme.lerp(FemboyTheme.panel(), 0xFF050409, 0.65F);
+        context.fillGradient(0, 0, this.width, this.height, bgTop, bgBottom);
+        context.fillGradient(0, 0, this.width, 3, FemboyTheme.accent(0xCC), FemboyTheme.accent2(0x22));
+        context.fillGradient(0, this.height - 3, this.width, this.height,
+                FemboyTheme.accent2(0x22), FemboyTheme.accent(0xCC));
 
         FemboyDraw.rounded(context, panelLeft - 1, panelTop - 1, panelWidth + 2, panelHeight + 2,
                 15, FemboyTheme.accent(0x40 + (int) (pulse * 0x40)));
@@ -447,13 +452,13 @@ public class FemboyMenuScreen extends Screen {
         context.fillGradient(shimmerX, panelTop + HEADER - 1, shimmerX + shimmerWidth,
                 panelTop + HEADER, FemboyTheme.accent(0x00), FemboyTheme.accent2(0xFF));
 
-        context.drawTextWithShadow(this.textRenderer, "\u00A7d\u00A7lFemboy Client",
+        this.label(context, "\u00A7d\u00A7lFemboy Client",
                 panelLeft + 14, panelTop + 8, FemboyTheme.text());
 
         String subtitle = "\u00A77v" + FemboySettings.VERSION + "  \u00A78|  \u00A77"
                 + FemboyTheme.currentName() + " theme  \u00A78|  \u00A77Right Shift menu"
                 + "  \u00A78|  \u00A77C zoom";
-        context.drawTextWithShadow(this.textRenderer, subtitle, panelLeft + 14, panelTop + 24,
+        this.label(context, subtitle, panelLeft + 14, panelTop + 24,
                 FemboyTheme.muted());
 
         drawHearts(context, right - 62, panelTop + 10, now);
@@ -472,7 +477,7 @@ public class FemboyMenuScreen extends Screen {
         }
 
         for (Label label : labels) {
-            context.drawTextWithShadow(this.textRenderer, label.text, label.x, label.y, label.color);
+            this.label(context, label.text, label.x, label.y, label.color);
         }
 
         super.render(context, mouseX, mouseY, delta);
@@ -491,6 +496,10 @@ public class FemboyMenuScreen extends Screen {
         }
     }
 
+    private void label(DrawContext context, String text, int x, int y, int color) {
+        context.drawText(this.textRenderer, text, x, y, color, false);
+    }
+
     private void panelBase(DrawContext context, int x, int y, int width, int height) {
         FemboyDraw.rounded(context, x, y, width, height, 8, 0x30000000);
         FemboyDraw.roundedOutline(context, x, y, width, height, 8,
@@ -502,7 +511,7 @@ public class FemboyMenuScreen extends Screen {
             float bob = (float) Math.sin(now / 700.0 + i * 1.3) * 3.0F;
             int color = FemboyTheme.withAlpha(i == 1 ? FemboyTheme.current().accent2
                     : FemboyTheme.current().accent, 0x88 + i * 0x30);
-            context.drawTextWithShadow(this.textRenderer, "\u2665", x + i * 14, y + (int) bob, color);
+            this.label(context, "\u2665", x + i * 14, y + (int) bob, color);
         }
     }
 
@@ -530,7 +539,7 @@ public class FemboyMenuScreen extends Screen {
                 ? paint.x + 6
                 : paint.x + (paint.width - this.textRenderer.getWidth(message)) / 2;
         int textY = paint.y + (paint.height - 8) / 2 + 1;
-        context.drawTextWithShadow(this.textRenderer, message, textX, textY, textColor);
+        this.label(context, message, textX, textY, textColor);
     }
 
     private void drawScrollbar(DrawContext context, int x, int y, int height, int scroll, int max) {

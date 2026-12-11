@@ -230,28 +230,17 @@ public final class FemboyHud {
 
         if (lines.isEmpty()) return;
 
-        int x = 6;
-        int y = 6;
-        int textWidth = 0;
-        for (String line : lines) textWidth = Math.max(textWidth, client.textRenderer.getWidth(line));
-
-        int cardWidth = textWidth + 16;
-        int cardHeight = lines.size() * 10 + 12;
-
-        FemboyDraw.card(ctx, x, y, cardWidth, cardHeight);
-        ctx.fillGradient(x + 8, y + 6, x + 8 + (int) ((cardWidth - 16) * pulse(now)), y + 7,
-                FemboyTheme.accent(0xFF), FemboyTheme.accent2(0x33));
-
-        int lineY = y + 6;
+        int lineY = 6;
         for (String line : lines) {
-            ctx.drawTextWithShadow(client.textRenderer, line, x + 7, lineY, FemboyTheme.text());
+            ctx.drawTextWithShadow(client.textRenderer, line, 6, lineY, FemboyTheme.text());
             lineY += 10;
         }
+        ctx.fill(6, lineY + 1, 6 + 10 + (int) (18 * pulse(now)), lineY + 2,
+                FemboyTheme.accent(0xCC));
     }
 
     private static void drawCards(DrawContext ctx, MinecraftClient client, int screenWidth, long now) {
         List<List<String>> cards = new ArrayList<>();
-        List<Integer> accents = new ArrayList<>();
 
         if (FemboySettings.on("uhc")) {
             List<String> lines = new ArrayList<>();
@@ -262,7 +251,6 @@ public final class FemboyHud {
             lines.add(heart);
             lines.add("\u00A7e\u25CF \u00A7f" + client.player.getHungerManager().getFoodLevel());
             cards.add(lines);
-            accents.add(0xFFFF7B9A);
         }
 
         if (FemboySettings.on("armor")) {
@@ -273,7 +261,6 @@ public final class FemboyHud {
             addArmor(lines, client, EquipmentSlot.FEET);
             if (!lines.isEmpty()) {
                 cards.add(lines);
-                accents.add(0xFF9BE8FF);
             }
         }
 
@@ -289,7 +276,6 @@ public final class FemboyHud {
             }
             if (!lines.isEmpty()) {
                 cards.add(lines);
-                accents.add(0xFFC9A0FF);
             }
         }
 
@@ -301,7 +287,6 @@ public final class FemboyHud {
                 int percent = Math.round((1.0F - progress) * 100.0F);
                 lines.add("\u00A7f" + stack.getName().getString() + " \u00A7d" + percent + "%");
                 cards.add(lines);
-                accents.add(0xFFFFB3E6);
             }
         }
 
@@ -312,7 +297,6 @@ public final class FemboyHud {
                 List<String> lines = new ArrayList<>();
                 lines.add((warn ? "\u00A7c\u00A7l" : "\u00A7f") + "TNT " + String.format("%.1fs", fuse));
                 cards.add(lines);
-                accents.add(warn ? 0xFFFF4D4D : 0xFFFFA94D);
             }
         }
 
@@ -320,21 +304,18 @@ public final class FemboyHud {
             List<String> lines = new ArrayList<>();
             lines.add("\u00A77Reach \u00A7f" + String.format("%.2f", lastReach));
             cards.add(lines);
-            accents.add(0xFFF0E68C);
         }
 
         if (FemboySettings.on("combo") && now - lastHitAt <= FemboySettings.optInt("combo", "window") && combo > 0) {
             List<String> lines = new ArrayList<>();
             lines.add("\u00A7d\u2694 \u00A7f" + combo + "x");
             cards.add(lines);
-            accents.add(0xFFFF8AC9);
         }
 
         if (FemboySettings.on("teamview")) {
             List<String> lines = teamLines(client);
             if (!lines.isEmpty()) {
                 cards.add(lines);
-                accents.add(0xFF74E0A0);
             }
         }
 
@@ -351,7 +332,6 @@ public final class FemboyHud {
             }
             if (!lines.isEmpty()) {
                 cards.add(lines);
-                accents.add(0xFFC9A0FF);
             }
         }
 
@@ -363,7 +343,6 @@ public final class FemboyHud {
                     lines.add("\u00A7d\u25A0 \u00A7f" + part);
                 }
                 cards.add(lines);
-                accents.add(0xFF7BD8FF);
             }
         }
 
@@ -380,7 +359,6 @@ public final class FemboyHud {
             }
             if (!lines.isEmpty()) {
                 cards.add(lines);
-                accents.add(0xFFFFD98A);
             }
         }
 
@@ -388,7 +366,6 @@ public final class FemboyHud {
             List<String> lines = new ArrayList<>();
             lines.add("\u00A7c\u25CF REC \u00A77" + FemboySettings.playtimeLabel());
             cards.add(lines);
-            accents.add(0xFFFF5D5D);
         }
 
         if (FemboySettings.on("screenshotuploader") && !FemboySettings.screenshots().isEmpty()) {
@@ -396,30 +373,18 @@ public final class FemboyHud {
             List<String> shots = FemboySettings.screenshots();
             lines.add("\u00A7d\u25A3 \u00A7f" + shots.get(shots.size() - 1));
             cards.add(lines);
-            accents.add(0xFF9BE8FF);
         }
 
         int right = screenWidth - 6;
         int y = 6;
-        for (int i = 0; i < cards.size(); i++) {
-            List<String> lines = cards.get(i);
-            int textWidth = 0;
-            for (String line : lines) textWidth = Math.max(textWidth, client.textRenderer.getWidth(line));
-            int cardWidth = textWidth + 14;
-            int cardHeight = lines.size() * 10 + 8;
-            int x = right - cardWidth;
-
-            FemboyDraw.rounded(ctx, x, y, cardWidth, cardHeight, 8, FemboyTheme.panel(0xD0));
-            ctx.fill(x + 8, y, x + cardWidth - 8, y + 1, accents.get(i));
-            FemboyDraw.roundedOutline(ctx, x, y, cardWidth, cardHeight, 8,
-                    FemboyTheme.withAlpha(accents.get(i), 0x44));
-
-            int lineY = y + 5;
+        for (List<String> lines : cards) {
+            int lineY = y;
             for (String line : lines) {
-                ctx.drawTextWithShadow(client.textRenderer, line, x + 7, lineY, FemboyTheme.text());
+                ctx.drawTextWithShadow(client.textRenderer, line,
+                        right - client.textRenderer.getWidth(line), lineY, FemboyTheme.text());
                 lineY += 10;
             }
-            y += cardHeight + 5;
+            y = lineY + 3;
         }
     }
 
@@ -436,9 +401,7 @@ public final class FemboyHud {
 
         String text = String.join("  \u00A78\u2502  \u00A7d", active);
         int textWidth = client.textRenderer.getWidth(text);
-        FemboyDraw.rounded(ctx, width - textWidth - 16, height - 18, textWidth + 10, 13, 6,
-                FemboyTheme.panel(0xC0));
-        ctx.drawTextWithShadow(client.textRenderer, "\u00A7d" + text, width - textWidth - 11, height - 15,
+        ctx.drawTextWithShadow(client.textRenderer, "\u00A7d" + text, width - textWidth - 5, height - 14,
                 FemboyTheme.text());
     }
 
@@ -512,8 +475,6 @@ public final class FemboyHud {
         int width = client.getWindow().getScaledWidth();
         int height = client.getWindow().getScaledHeight();
         int textWidth = client.textRenderer.getWidth(text);
-        FemboyDraw.rounded(ctx, width / 2 - textWidth / 2 - 5, height / 2 + 16,
-                textWidth + 10, 13, 6, FemboyTheme.panel(0xB0));
         ctx.drawTextWithShadow(client.textRenderer, text, width / 2 - textWidth / 2, height / 2 + 19,
                 FemboyTheme.text());
     }
@@ -562,8 +523,6 @@ public final class FemboyHud {
         }
         String text = "\u00A7f" + main.getName().getString() + " \u00A7d" + count;
         int textWidth = client.textRenderer.getWidth(text);
-        FemboyDraw.rounded(ctx, width / 2 - textWidth / 2 - 5, height - 46, textWidth + 10, 12, 6,
-                FemboyTheme.panel(0xA0));
         ctx.drawTextWithShadow(client.textRenderer, text, width / 2 - textWidth / 2, height - 43,
                 FemboyTheme.text());
     }
@@ -631,16 +590,15 @@ public final class FemboyHud {
         }
 
         int screenWidth = client.getWindow().getScaledWidth();
-        int x = screenWidth - textWidth - 12;
-        int y = 22;
-        int cardWidth = textWidth + 12;
-        int cardHeight = lines.size() * 10 + 18;
+        int right = screenWidth - 6;
+        int lineY = 22;
 
-        FemboyDraw.card(ctx, x, y, cardWidth, cardHeight);
-        ctx.drawTextWithShadow(client.textRenderer, title, x + 6, y + 5, FemboyTheme.accent());
-        int lineY = y + 16;
+        ctx.drawTextWithShadow(client.textRenderer, title,
+                right - client.textRenderer.getWidth(title), lineY, FemboyTheme.accent());
+        lineY += 11;
         for (String line : lines) {
-            ctx.drawTextWithShadow(client.textRenderer, line, x + 6, lineY, FemboyTheme.text());
+            ctx.drawTextWithShadow(client.textRenderer, line,
+                    right - client.textRenderer.getWidth(line), lineY, FemboyTheme.text());
             lineY += 10;
         }
     }
@@ -665,13 +623,11 @@ public final class FemboyHud {
         }
 
         int cardWidth = textWidth + 12;
-        int cardHeight = Math.min(max, entries.size()) * 10 + 18;
         int x = screenWidth / 2 - cardWidth / 2;
 
-        FemboyDraw.card(ctx, x, y, cardWidth, cardHeight);
-        ctx.drawTextWithShadow(client.textRenderer, header, x + 6, y + 5, FemboyTheme.accent());
+        ctx.drawTextWithShadow(client.textRenderer, header, x, y, FemboyTheme.accent());
 
-        int lineY = y + 16;
+        int lineY = y + 12;
         for (PlayerListEntry entry : entries) {
             if (shown++ >= max) break;
             String name = entry.getProfile().name();
@@ -680,9 +636,9 @@ public final class FemboyHud {
                 name = FemboySettings.optStr("nickhider", "alias");
             }
             String line = "\u00A7f" + name;
-            ctx.drawTextWithShadow(client.textRenderer, line, x + 6, lineY, FemboyTheme.text());
+            ctx.drawTextWithShadow(client.textRenderer, line, x, lineY, FemboyTheme.text());
             String ping = entry.getLatency() + "ms";
-            FemboyDraw.textRight(ctx, client.textRenderer, "\u00A77" + ping, x + cardWidth - 6, lineY,
+            FemboyDraw.textRight(ctx, client.textRenderer, "\u00A77" + ping, x + cardWidth, lineY,
                     FemboyTheme.muted());
             lineY += 10;
         }
