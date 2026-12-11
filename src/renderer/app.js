@@ -34,9 +34,12 @@
   };
 
   function suggestedProfileName(type, version) {
+    return `${profileTypeLabel(type)} ${version || "1.20.4"}`;
+  }
+
+  function profileTypeLabel(type) {
     const key = String(type || "vanilla").toLowerCase();
-    const label = PROFILE_TYPE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
-    return `${label} ${version || "1.20.4"}`;
+    return PROFILE_TYPE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
   }
 
   function profileDisplayName(profile) {
@@ -45,6 +48,21 @@
       return suggestedProfileName(profile?.type, profile?.version);
     }
     return raw;
+  }
+
+  function profileSlug(name) {
+    const slug = String(name || "")
+      .normalize("NFKD")
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (!slug || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(slug)) {
+      return slug ? `${slug}-instance` : "instance";
+    }
+    return slug;
   }
 
   // Curated catalog: selected versions.
@@ -160,8 +178,7 @@
           <div class="profile-icon">${escapeHtml(profile.icon || "🎀")}</div>
           <div>
             <div class="profile-card-name">${escapeHtml(profileDisplayName(profile))}</div>
-            <div class="profile-card-meta">${escapeHtml(profile.version)} • ${escapeHtml(profile.type || "vanilla")}</div>
-            <div class="profile-card-meta" style="margin-top:6px;opacity:.8;">${escapeHtml(profile.gameDir || "")}</div>
+            <div class="profile-card-meta">${escapeHtml(profileTypeLabel(profile.type))} • ${escapeHtml(profile.version)}</div>
           </div>
         </div>
         <div class="profile-card-actions">
@@ -233,9 +250,9 @@
     const p = getSelectedProfile();
     renderAccount();
     $("sidebar-profile").textContent = p ? profileDisplayName(p) : "No profile";
-    $("sidebar-version").textContent = p ? `${p.version} • ${p.type || "vanilla"}` : "No instance selected";
+    $("sidebar-version").textContent = p ? `${profileTypeLabel(p.type)} • ${p.version}` : "No instance selected";
     const modsTarget = $("mods-target");
-    if (modsTarget) modsTarget.textContent = p ? `${profileDisplayName(p)} (${p.gameDir || "no folder"})` : "no instance selected";
+    if (modsTarget) modsTarget.textContent = p ? `${profileDisplayName(p)} • ${p.version}` : "no instance selected";
   }
 
   async function selectProfile(id) {
@@ -478,8 +495,7 @@
     const p = getSelectedProfile();
     if (!p) return;
     $("inst-title").textContent = profileDisplayName(p);
-    $("inst-sub").textContent = `${p.version} / ${p.type || "vanilla"}`;
-    $("inst-path").textContent = p.gameDir || "";
+    $("inst-sub").textContent = `${profileTypeLabel(p.type)} • ${p.version}`;
     $("instance-modal").classList.remove("hidden");
     await refreshInstanceMods();
   }
@@ -510,8 +526,12 @@
       return;
     }
 
-    const id = `profile-${Date.now()}`.replace(/[^a-zA-Z0-9-]/g, "");
     const baseDir = state.config.instancesDir || state.config.gameDir;
+    const baseSlug = profileSlug(name);
+    const taken = new Set((state.config.profiles || []).map((p) => (p.id || "").toLowerCase()));
+    let id = baseSlug;
+    let suffix = 2;
+    while (taken.has(id.toLowerCase())) id = `${baseSlug}-${suffix++}`;
     const gameDir = `${baseDir}\\${id}`;
     const profile = { id, name, version, type, modloader: type === "vanilla" ? "none" : type, icon, gameDir };
     state.config.profiles.push(profile);
@@ -1211,7 +1231,7 @@
     });
     $("skin-tool-mcskins").addEventListener("click", () => api?.shell?.openExternal("https://www.minecraft.net/msaprofile/mygames/editskin"));
 
-    // About
+    // Updates + links
     $("btn-open-github").addEventListener("click", () => api?.shell?.openExternal("https://github.com/blawyxd/femboy-client"));
     $("btn-check-updates").addEventListener("click", async () => {
       if (state.updateReady) {
@@ -1300,7 +1320,7 @@
       } else if (p?.status === "downloaded") {
         state.updateReady = true;
         el.textContent = `Update ${p.version || ""} ready to install`.trim();
-        log(`Update v${p.version || "unknown"} downloaded. Install it from the About tab when ready.`);
+        log(`Update v${p.version || "unknown"} downloaded. Install it from Settings when ready.`);
         const btn = $("btn-check-updates");
         if (btn) btn.textContent = "Install and Restart";
       } else if (p?.status === "up-to-date") {

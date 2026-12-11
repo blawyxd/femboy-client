@@ -15,15 +15,20 @@
     <div class="titlebar">
       <div class="titlebar-left">
         <span class="logo-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 4c1.2-2.2 4.5-2.5 6.2-.7 1.7 1.8 1.4 4.7-.6 6.7L12 16 6.4 10c-2-2-2.3-4.9-.6-6.7C7.5 1.5 10.8 1.8 12 4Z" fill="#ff9fd3"/><path d="M7 14.5 12 20l5-5.5" stroke="#ffd6ea" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 4c1.2-2.2 4.5-2.5 6.2-.7 1.7 1.8 1.4 4.7-.6 6.7L12 16 6.4 10c-2-2-2.3-4.9-.6-6.7C7.5 1.5 10.8 1.8 12 4Z" fill="currentColor"/><path d="M7 14.5 12 20l5-5.5" stroke="rgba(47,19,36,.65)" stroke-width="1.5" stroke-linecap="round"/></svg>
         </span>
-        <span class="logo-text">Femboy Client</span>
         <span class="logo-sub">your cozy launcher</span>
       </div>
       <div class="titlebar-right">
-        <button class="win-btn" id="btn-min" title="Minimize">&#x2013;</button>
-        <button class="win-btn" id="btn-max" title="Maximize">&#x25A1;</button>
-        <button class="win-btn win-btn-close" id="btn-close" title="Close">&#x2715;</button>
+        <button class="win-btn" id="btn-min" title="Minimize" aria-label="Minimize">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-btn" id="btn-max" title="Maximize" aria-label="Maximize">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+        <button class="win-btn win-btn-close" id="btn-close" title="Close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7.5 7.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
       </div>
     </div>
 
@@ -56,10 +61,6 @@
             <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-1.8-3.1-2.3.7a7.2 7.2 0 0 0-1.7-1L15 3h-3.6l-.4 2.4c-.6.2-1.2.6-1.7 1l-2.3-.7L5.2 8.8l2 1.5a7 7 0 0 0 0 2l-2 1.5 1.8 3.1 2.3-.7c.5.4 1.1.8 1.7 1l.4 2.4H15l.4-2.4c.6-.2 1.2-.6 1.7-1l2.3.7 1.8-3.1-2-1.5c.1-.3.1-.7.1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
             <span>Settings</span>
           </button>
-          <button class="nav-btn" data-tab="about">
-            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5"/><path d="M12 10.5V16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="7.8" r=".8" fill="currentColor"/></svg></span>
-            <span>About</span>
-          </button>
         </nav>
 
         <div class="sidebar-card">
@@ -81,7 +82,7 @@
             <div class="hero-left">
               <div class="hero-badge"><span class="badge-dot"></span>Femboy Edition</div>
               <h1>Ready to play.</h1>
-              <p class="hero-sub">A clean Minecraft launcher with Modrinth mods, separate instances, and one-click updates.</p>
+              <p class="hero-sub">A cozy little Minecraft launcher with Modrinth mods, separate instances, and one-click updates.</p>
               <div class="hero-actions">
                 <button class="btn-primary" id="btn-launch">
                   <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 6.5v11l9-5.5L8 6.5Z" fill="currentColor"/></svg>
@@ -381,32 +382,24 @@
             </div>
           </div>
 
-          <div class="settings-actions">
-            <button class="btn-primary" id="btn-save-settings">Save Settings</button>
-            <button class="btn-secondary" id="btn-reset-settings">Reset Defaults</button>
+          <div class="section-header" style="margin-top:28px;">
+            <h2>Launcher Updates</h2>
+            <div class="muted">Checks run automatically in the background.</div>
           </div>
-        </section>
-
-        <!-- ABOUT -->
-        <section class="tab" id="tab-about">
-          <div class="about-card">
-            <div class="about-mark" aria-hidden="true">
-              <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><path d="M12 4c1.2-2.2 4.5-2.5 6.2-.7 1.7 1.8 1.4 4.7-.6 6.7L12 16 6.4 10c-2-2-2.3-4.9-.6-6.7C7.5 1.5 10.8 1.8 12 4Z" fill="#ff9fd3"/><path d="M7 14.5 12 20l5-5.5" stroke="#ffd6ea" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <div class="update-card">
+            <div class="update-card-copy">
+              <div class="update-card-title">Keep it fresh</div>
+              <div class="muted">New versions download quietly and install when you restart.</div>
             </div>
-            <h2>Femboy Client</h2>
-            <p>A polished Minecraft launcher built for clean instances, Modrinth content, and automatic updates.</p>
-            <p class="muted">Manage versions, mods, and modpacks per instance, with Microsoft sign-in and one-click launch.</p>
-            <p class="muted">Built with Electron and minecraft-launcher-core.</p>
-            <div class="about-badges">
-              <span class="badge">Pastel UI</span>
-              <span class="badge">Modrinth</span>
-              <span class="badge">Auto Updates</span>
-              <span class="badge">Instance Isolation</span>
-            </div>
-            <div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;">
+            <div class="update-card-actions">
               <button class="btn-secondary btn-small" id="btn-check-updates">Check for Updates</button>
               <button class="btn-secondary btn-small" id="btn-open-github">GitHub</button>
             </div>
+          </div>
+
+          <div class="settings-actions">
+            <button class="btn-primary" id="btn-save-settings">Save Settings</button>
+            <button class="btn-secondary" id="btn-reset-settings">Reset Defaults</button>
           </div>
         </section>
       </main>
@@ -415,9 +408,9 @@
 
   <div id="modal" class="modal hidden">
     <div class="modal-card">
-      <h3 id="modal-title">Add Profile</h3>
+      <h3 id="modal-title">New Instance</h3>
       <div class="settings-grid">
-        <label class="field"><span>Name</span><input id="p-name" class="input" placeholder="Profile name" /></label>
+        <label class="field"><span>Instance Name</span><input id="p-name" class="input" placeholder="Vanilla 1.20.4" /></label>
         <label class="field"><span>Loader</span>
           <select id="p-type" class="input">
             <option value="vanilla">Vanilla</option>
@@ -446,11 +439,6 @@
           <div class="muted" id="inst-sub" style="margin-top:6px;"></div>
         </div>
         <button class="btn-secondary btn-small" id="inst-close">Close</button>
-      </div>
-
-      <div class="instance-path-row">
-        <span class="muted">Folder:</span>
-        <span id="inst-path" class="instance-path"></span>
       </div>
 
       <div class="instance-actions">
