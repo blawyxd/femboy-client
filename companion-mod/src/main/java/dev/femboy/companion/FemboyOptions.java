@@ -217,7 +217,9 @@ public final class FemboyOptions {
 
     public static void applyTabVisibility(MinecraftClient client) {
         if (client == null || client.inGameHud == null) return;
-        boolean hide = FemboySettings.on("tabeditor") && FemboySettings.optBool("tabeditor", "hidevanilla");
+        boolean hide = FemboySettings.on("tabeditor")
+                && FemboySettings.optBool("tabeditor", "always")
+                && FemboySettings.optBool("tabeditor", "hidevanilla");
         try {
             client.inGameHud.getPlayerListHud().setVisible(!hide);
         } catch (Throwable ignored) {
