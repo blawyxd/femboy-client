@@ -312,8 +312,11 @@
     const name = acc?.name || state.config?.username || "Femboy";
     const signedIn = !!acc?.name && acc?.type === "microsoft";
 
+    const expired = signedIn && acc?.sessionExpired && !acc?.canRefresh;
     $("sidebar-username").textContent = name;
-    $("account-status").textContent = signedIn ? "microsoft signed in" : "offline mode";
+    $("account-status").textContent = signedIn
+      ? (expired ? "session expired - sign in again" : "microsoft signed in")
+      : "offline mode";
     $("account-avatar").innerHTML = signedIn ? USER_SVG_SIGNED : USER_SVG;
 
     const settingsName = $("settings-account-name");
@@ -321,7 +324,9 @@
     const settingsAvatar = $("settings-avatar");
     if (settingsName) settingsName.textContent = signedIn ? acc.name : "Not signed in";
     if (settingsDetail) settingsDetail.textContent = signedIn
-      ? `Signed in with Microsoft. UUID: ${acc.uuid || "unknown"}`
+      ? (expired
+        ? "Your Microsoft session expired and can no longer be renewed. Sign out, then sign in again once."
+        : `Signed in with Microsoft. UUID: ${acc.uuid || "unknown"}`)
       : "Offline mode - you can still test launches with a local name.";
     if (settingsAvatar) settingsAvatar.innerHTML = signedIn ? USER_SVG_SIGNED : USER_SVG;
     refreshSkinPreview();
@@ -711,7 +716,12 @@
   async function loginMicrosoft() {
     if (!api?.auth) return;
     setStatus("opening Microsoft sign-in...");
-    const res = await api.auth.loginMicrosoft();
+    let res = null;
+    try {
+      res = await api.auth.loginMicrosoft();
+    } catch (err) {
+      res = { ok: false, message: err?.message || String(err) };
+    }
     if (res?.ok) {
       state.account = res.account || null;
       if (state.account?.name && state.config) {
@@ -721,9 +731,12 @@
       renderAccount();
       setStatus(`signed in as ${state.account?.name || "player"}.`);
       log(`Signed in as ${state.account?.name || "player"}.`);
+      toast(`Signed in as ${state.account?.name || "player"}`, "success", 5000);
     } else {
+      const message = res?.message || "unknown error";
       setStatus("sign-in failed.");
-      log(`Sign-in failed: ${res?.message || "unknown error"}`);
+      log(`Sign-in failed: ${message}`);
+      toast(`Microsoft sign-in failed: ${message}`, "error", 9000);
     }
   }
 
@@ -734,6 +747,7 @@
     renderAccount();
     setStatus("signed out.");
     log("Signed out of Microsoft account.");
+    toast("Signed out of Microsoft.", "info", 3500);
   }
 
   async function launch() {
@@ -1512,8 +1526,10 @@
     });
     api?.launch.onError((payload) => {
       resetLaunchBtn();
+      const message = payload?.message || "unknown";
       setStatus("launch error.");
-      log(`Error: ${payload?.message || "unknown"}`);
+      log(`Error: ${message}`);
+      toast(`Launch failed: ${message}`, "error", 10000);
     });
     const lastLog = new Map();
     api?.mods.onProgress((p) => {
@@ -1644,6 +1660,10 @@
     await refreshAccount();
     await paintVersion();
     await paintUpdateState();
+    if (state.account?.sessionExpired && !state.account?.canRefresh) {
+      log("Microsoft session expired - sign out and sign in again once.");
+      toast("Your Microsoft session expired. Sign out, then sign in again once.", "error", 12000);
+    }
     log("Femboy Client ready.");
   }
 
