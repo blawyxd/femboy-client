@@ -25,6 +25,28 @@
 
   const PAGE_SIZE = 24;
 
+  const PROFILE_TYPE_LABELS = {
+    vanilla: "Vanilla",
+    fabric: "Fabric",
+    forge: "Forge",
+    neoforge: "NeoForge",
+    quilt: "Quilt"
+  };
+
+  function suggestedProfileName(type, version) {
+    const key = String(type || "vanilla").toLowerCase();
+    const label = PROFILE_TYPE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
+    return `${label} ${version || "1.20.4"}`;
+  }
+
+  function profileDisplayName(profile) {
+    const raw = String(profile?.name || "").trim();
+    if (!raw || /^(Profile\s+)?\d+$/i.test(raw)) {
+      return suggestedProfileName(profile?.type, profile?.version);
+    }
+    return raw;
+  }
+
   // Curated catalog: selected versions.
   const MC_VERSION_CATALOG = [
     { id: "26.3", tier: "New" },
@@ -137,7 +159,7 @@
         <div class="profile-card-top">
           <div class="profile-icon">${escapeHtml(profile.icon || "🎀")}</div>
           <div>
-            <div class="profile-card-name">${escapeHtml(profile.name)}</div>
+            <div class="profile-card-name">${escapeHtml(profileDisplayName(profile))}</div>
             <div class="profile-card-meta">${escapeHtml(profile.version)} • ${escapeHtml(profile.type || "vanilla")}</div>
             <div class="profile-card-meta" style="margin-top:6px;opacity:.8;">${escapeHtml(profile.gameDir || "")}</div>
           </div>
@@ -210,10 +232,10 @@
   function syncSidebar() {
     const p = getSelectedProfile();
     renderAccount();
-    $("sidebar-profile").textContent = p ? p.name : "No profile";
+    $("sidebar-profile").textContent = p ? profileDisplayName(p) : "No profile";
     $("sidebar-version").textContent = p ? `${p.version} • ${p.type || "vanilla"}` : "No instance selected";
     const modsTarget = $("mods-target");
-    if (modsTarget) modsTarget.textContent = p ? `${p.name} (${p.gameDir || "no folder"})` : "no instance selected";
+    if (modsTarget) modsTarget.textContent = p ? `${profileDisplayName(p)} (${p.gameDir || "no folder"})` : "no instance selected";
   }
 
   async function selectProfile(id) {
@@ -279,6 +301,13 @@
     sel.innerHTML = buildVersionOptions(versions, pick);
     const note = $("p-version-note");
     if (note) note.textContent = `${versions.length} supported versions for ${loader}.`;
+    refreshProfileNameHint();
+  }
+
+  function refreshProfileNameHint() {
+    const input = $("p-name");
+    if (!input) return;
+    input.placeholder = suggestedProfileName($("p-type")?.value, $("p-version")?.value);
   }
 
   function populateSearchVersionSelect(selectId, loader, selected = "") {
@@ -448,7 +477,7 @@
     if (profileId) await selectProfile(profileId);
     const p = getSelectedProfile();
     if (!p) return;
-    $("inst-title").textContent = p.name;
+    $("inst-title").textContent = profileDisplayName(p);
     $("inst-sub").textContent = `${p.version} / ${p.type || "vanilla"}`;
     $("inst-path").textContent = p.gameDir || "";
     $("instance-modal").classList.remove("hidden");
@@ -460,9 +489,9 @@
   }
 
   async function saveProfileFromModal() {
-    const name = $("p-name").value.trim() || `Profile ${(state.config?.profiles?.length || 0) + 1}`;
     const version = $("p-version").value.trim() || "1.20.4";
     const type = $("p-type").value;
+    const name = $("p-name").value.trim() || suggestedProfileName(type, version);
     const icon = $("p-icon").value.trim() || "🎀";
 
     if (state.editingProfileId) {
@@ -595,7 +624,7 @@
     if (btn) { btn.disabled = true; btn.style.opacity = "0.7"; btn.querySelector("span").textContent = "Launching..."; }
     setStatus("Preparing launch...");
     setProgress(0, "0%");
-    log(`Launching ${profile.name} (${profile.version})...`);
+    log(`Launching ${profileDisplayName(profile)} (${profile.version})...`);
     const res = await api.launch.start(profile);
     if (!res || !res.ok) {
       state.launching = false;
@@ -728,7 +757,7 @@
   async function installMod(mod, versionId = "") {
     const profile = getSelectedProfile();
     if (!profile) { log("Select an instance first."); return; }
-    log(`Installing ${mod.title} for ${profile.name}...`);
+    log(`Installing ${mod.title} for ${profileDisplayName(profile)}...`);
     setStatus(`installing ${mod.title}...`);
     try {
       const res = await api.mods.install({
@@ -1010,7 +1039,7 @@
   async function installPack(pack) {
     const profile = getSelectedProfile();
     if (!profile) { log("Select an instance first."); return; }
-    log(`Installing modpack ${pack.title} into ${profile.name}...`);
+    log(`Installing modpack ${pack.title} into ${profileDisplayName(profile)}...`);
     setStatus(`installing modpack ${pack.title}...`);
     try {
       const res = await api.mods.installPack({
@@ -1050,6 +1079,7 @@
     $("modal-cancel").addEventListener("click", closeModal);
     $("modal-save").addEventListener("click", saveProfileFromModal);
     $("p-type").addEventListener("change", () => populateVersionSelect($("p-type").value, $("p-version").value));
+    $("p-version").addEventListener("change", refreshProfileNameHint);
 
     $("btn-save-settings").addEventListener("click", saveSettings);
     $("btn-reset-settings").addEventListener("click", resetSettings);
@@ -1084,7 +1114,7 @@
       const loader = (p.type && p.type !== "vanilla") ? p.type : "";
       $("mods-loader").value = loader;
       populateSearchVersionSelect("mods-version", loader, p.version || "");
-      $("mods-target").textContent = `${p.name} (${p.version}, ${p.type})`;
+      $("mods-target").textContent = `${profileDisplayName(p)} (${p.version}, ${p.type})`;
       $("mods-query").value = "";
       searchMods(true);
     });
@@ -1129,7 +1159,7 @@
     $("inst-delete").addEventListener("click", async () => {
       const p = getSelectedProfile();
       if (!p) return;
-      const ok = confirm(`Delete instance "${p.name}"? This removes it from the launcher (files stay on disk).`);
+      const ok = confirm(`Delete instance "${profileDisplayName(p)}"? This removes it from the launcher (files stay on disk).`);
       if (!ok) return;
       await deleteProfile(p.id);
       closeInstanceModal();

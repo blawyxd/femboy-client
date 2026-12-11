@@ -11,13 +11,36 @@ function instancesRoot() {
   return path.join(app.getPath("appData"), "FemboyClient", "profiles");
 }
 
+const TYPE_LABELS = {
+  vanilla: "Vanilla",
+  fabric: "Fabric",
+  forge: "Forge",
+  neoforge: "NeoForge",
+  quilt: "Quilt"
+};
+
+function profileTypeLabel(type) {
+  const key = String(type || "vanilla").toLowerCase();
+  return TYPE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+function profileDisplayName(type, version) {
+  return `${profileTypeLabel(type)} ${version || "1.20.4"}`;
+}
+
+function isPlaceholderName(name) {
+  const value = String(name == null ? "" : name).trim();
+  return !value || /^(Profile\s+)?\d+$/i.test(value);
+}
+
 function defaultProfiles() {
   const root = instancesRoot();
+  const version = "1.20.1";
   return [
     {
       id: "profile-1",
-      name: "Profile 1",
-      version: "1.20.1",
+      name: profileDisplayName("vanilla", version),
+      version,
       type: "vanilla",
       modloader: "none",
       icon: "FC",
@@ -49,14 +72,27 @@ function migrateConfig(cfg) {
   const base = cfg.instancesDir || instancesRoot();
   cfg.instancesDir = base;
   if (!Array.isArray(cfg.profiles)) cfg.profiles = defaultProfiles();
+  const usedNames = new Set();
   cfg.profiles = cfg.profiles.map((p, i) => {
     const id = p.id || `profile-${i + 1}`;
+    const version = p.version || "1.20.4";
+    const type = p.type || "vanilla";
+    const placeholder = isPlaceholderName(p.name);
+    let name = placeholder ? profileDisplayName(type, version) : String(p.name).trim();
+
+    if (placeholder) {
+      const baseName = name;
+      let suffix = 2;
+      while (usedNames.has(name.toLowerCase())) name = `${baseName} (${suffix++})`;
+    }
+    usedNames.add(name.toLowerCase());
+
     return {
       id,
-      name: p.name || `Profile ${i + 1}`,
-      version: p.version || "1.20.4",
-      type: p.type || "vanilla",
-      modloader: p.modloader || (p.type && p.type !== "vanilla" ? p.type : "none"),
+      name,
+      version,
+      type,
+      modloader: p.modloader || (type !== "vanilla" ? type : "none"),
       icon: p.icon || "",
       gameDir: p.gameDir || path.join(base, id)
     };
