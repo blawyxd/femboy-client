@@ -294,20 +294,40 @@
     return THEMES.find((t) => t.id === id) || THEMES[0];
   }
 
-  function renderThemeGrid() {
-    const grid = $("theme-grid");
-    if (!grid) return;
-    const active = state.theme || DEFAULT_THEME;
-    grid.innerHTML = THEMES.map((t) => {
-      const swatches = t.colors.map((c) => `<i style="flex:1;background:${c}"></i>`).join("");
+  function themeSwatchesHtml(colors) {
+    return (colors || []).map((c) => `<i style="background:${escapeHtml(c)}"></i>`).join("");
+  }
+
+  function renderThemePicker() {
+    const menu = $("theme-dropdown-menu");
+    const label = $("theme-dropdown-label");
+    const swatches = $("theme-dropdown-swatches");
+    const active = themeById(state.theme || DEFAULT_THEME);
+    if (label) label.textContent = active.name;
+    if (swatches) swatches.innerHTML = themeSwatchesHtml(active.colors);
+    if (!menu) return;
+    menu.innerHTML = THEMES.map((t) => {
+      const selected = t.id === active.id;
       return `
-        <button type="button" class="theme-card${t.id === active ? " active" : ""}" data-theme-id="${escapeHtml(t.id)}">
-          <span class="theme-preview" aria-hidden="true">${swatches}</span>
-          <span class="theme-card-name">${escapeHtml(t.name)}<span class="theme-dot"></span></span>
-          <span class="theme-card-desc">${escapeHtml(t.desc)}</span>
+        <button type="button" class="theme-option${selected ? " active" : ""}" role="option" aria-selected="${selected ? "true" : "false"}" data-theme-id="${escapeHtml(t.id)}">
+          <span class="theme-option-name">${escapeHtml(t.name)}</span>
+          <span class="theme-swatches" aria-hidden="true">${themeSwatchesHtml(t.colors)}</span>
         </button>
       `;
     }).join("");
+  }
+
+  function closeThemeDropdown() {
+    $("theme-dropdown-menu")?.classList.add("hidden");
+    $("theme-dropdown-trigger")?.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleThemeDropdown() {
+    const menu = $("theme-dropdown-menu");
+    const trigger = $("theme-dropdown-trigger");
+    if (!menu || !trigger) return;
+    const open = menu.classList.toggle("hidden") === false;
+    trigger.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function applyTheme(id) {
@@ -315,7 +335,7 @@
     state.theme = theme.id;
     document.documentElement.dataset.theme = theme.id;
     try { localStorage.setItem("femboy.theme", theme.id); } catch (_err) { /* storage unavailable */ }
-    renderThemeGrid();
+    renderThemePicker();
     return theme.id;
   }
 
@@ -1033,9 +1053,20 @@
 
     $("btn-save-settings").addEventListener("click", saveSettings);
     $("btn-reset-settings").addEventListener("click", resetSettings);
-    $("theme-grid")?.addEventListener("click", (e) => {
-      const card = e.target.closest("[data-theme-id]");
-      if (card) setTheme(card.getAttribute("data-theme-id"));
+    $("theme-dropdown-trigger")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleThemeDropdown();
+    });
+    $("theme-dropdown-menu")?.addEventListener("click", (e) => {
+      const opt = e.target.closest("[data-theme-id]");
+      if (!opt) return;
+      setTheme(opt.getAttribute("data-theme-id"));
+      closeThemeDropdown();
+    });
+    document.addEventListener("click", (e) => {
+      const dd = $("theme-dropdown");
+      if (dd && !dd.contains(e.target)) closeThemeDropdown();
     });
     $("set-maxram").addEventListener("input", (e) => setRamUi(e.target.value));
     $$(".ram-preset").forEach((btn) => btn.addEventListener("click", () => setRamUi(btn.dataset.ram)));

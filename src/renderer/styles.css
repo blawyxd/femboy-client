@@ -424,6 +424,15 @@ img, svg { display: block; }
   background: linear-gradient(180deg, var(--accent-soft), var(--accent-deep)); color: var(--on-accent); flex-shrink: 0;
 }
 .avatar svg, .account-avatar svg { display: block; }
+.account-avatar {
+  width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
+  color: var(--accent-soft);
+  flex-shrink: 0;
+}
+.account-avatar svg { width: 24px; height: 24px; stroke: currentColor; fill: none; }
+.account-avatar svg circle, .account-avatar svg path { stroke: currentColor; fill: none; }
 .profile-name { font-weight: 650; font-size: 14px; color: var(--text-strong); }
 .profile-tag { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
@@ -826,36 +835,46 @@ img, svg { display: block; }
 .builtin-status { font-size: 11px; color: var(--muted); margin-left: auto; }
 .builtin-status.installed { color: var(--good); }
 
-/* Theme picker */
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px;
-  max-width: 1100px;
+/* Theme picker (dropdown) */
+.theme-picker-wrap { max-width: 520px; margin-bottom: 8px; }
+.theme-picker-field { max-width: 520px; }
+.theme-dropdown { position: relative; }
+.theme-dropdown-trigger {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  cursor: pointer; text-align: left; min-height: 46px;
 }
-.theme-card {
-  text-align: left; padding: 12px; border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.07);
-  background: rgba(255,255,255,0.03);
-  color: var(--text); cursor: pointer;
-  transition: transform .16s var(--ease), border-color .16s var(--ease), background .16s var(--ease), box-shadow .16s var(--ease);
+.theme-dropdown-trigger:hover { border-color: rgba(var(--accent-rgb),0.28); }
+.theme-dropdown-label { font-weight: 600; color: var(--text-strong); white-space: nowrap; }
+.theme-swatches {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
 }
-.theme-card:hover { transform: translateY(-2px); border-color: var(--border-strong); background: rgba(255,255,255,0.045); }
-.theme-card.active {
-  border-color: var(--border-strong);
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+.theme-swatches i {
+  width: 16px; height: 16px; border-radius: 5px; display: inline-block;
+  border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);
+  flex-shrink: 0;
 }
-.theme-preview {
-  display: flex; height: 46px; border-radius: 10px; overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.07); margin-bottom: 10px;
+.theme-dropdown-caret { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; margin-left: 2px; transition: transform .16s var(--ease); }
+.theme-dropdown-trigger[aria-expanded="true"] .theme-dropdown-caret { transform: rotate(180deg); }
+.theme-dropdown-menu {
+  margin-top: 8px;
+  background: color-mix(in srgb, var(--bg2) 96%, black);
+  border: 1px solid rgba(var(--accent-rgb),0.18);
+  border-radius: 14px; padding: 6px;
+  box-shadow: var(--shadow);
+  max-height: 320px; overflow: auto;
 }
-.theme-preview i { display: block; }
-.theme-card-name { font-weight: 650; font-size: 13px; color: var(--text-strong); display: flex; align-items: center; gap: 6px; }
-.theme-card-desc { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
-.theme-dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--accent); margin-left: auto;
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
-  opacity: 0; transition: opacity .16s var(--ease);
+.theme-dropdown-menu.hidden { display: none; }
+.theme-option {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px; border-radius: 10px; border: 1px solid transparent;
+  background: transparent; color: var(--text); cursor: pointer; text-align: left;
+  transition: background .14s var(--ease), border-color .14s var(--ease);
 }
-.theme-card.active .theme-dot { opacity: 1; }
+.theme-option:hover { background: rgba(255,255,255,0.05); }
+.theme-option.active {
+  background: rgba(var(--accent-rgb),0.10);
+  border-color: rgba(var(--accent-rgb),0.18);
+}
+.theme-option-name { font-size: 13px; font-weight: 600; color: var(--text-strong); }
+.theme-option .theme-swatches { margin-left: auto; }
