@@ -1,4 +1,5 @@
 const path = require("path");
+const os = require("os");
 const fs = require("fs");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
@@ -12,34 +13,64 @@ const { ensureLoaderInstalled } = require("./loader");
 const MODRINTH_API = "https://api.modrinth.com/v2";
 const UA = "killywilliy/femboy-client/0.1.0 (local launcher)";
 
+const IS_WIN = process.platform === "win32";
+const IS_MAC = process.platform === "darwin";
+const JAVA_BIN = IS_WIN ? "java.exe" : "java";
+const JAVA_WIN_BIN = IS_WIN ? "javaw.exe" : "java";
+
 const launcher = new Client();
 let currentProcess = null;
+
+function runtimeBase() {
+  try {
+    return path.join(app.getPath("userData"), "runtime");
+  } catch (_e) {
+    return path.join(os.homedir(), "FemboyClient", "runtime");
+  }
+}
+
+function defaultGameDir() {
+  if (IS_WIN) return path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), ".minecraft");
+  if (IS_MAC) return path.join(os.homedir(), "Library", "Application Support", "minecraft");
+  return path.join(os.homedir(), ".minecraft");
+}
 
 function ensureDir(p) {
   fs.mkdirSync(p, { recursive: true });
 }
 
+function tempPathFor(destPath) {
+  return `${destPath}.part`;
+}
+
 async function downloadFile(url, destPath, onStatus) {
   ensureDir(path.dirname(destPath));
+  const part = tempPathFor(destPath);
   const res = await axios.get(url, { responseType: "stream", timeout: 120000, maxRedirects: 5 });
   const total = Number(res.headers["content-length"] || 0);
   let downloaded = 0;
-  await new Promise((resolve, reject) => {
-    const writer = fs.createWriteStream(destPath);
-    res.data.on("data", (chunk) => {
-      downloaded += chunk.length;
-      if (total > 0) onStatus?.(`Downloading Java ${Math.round((downloaded / total) * 100)}%`);
+  try {
+    await new Promise((resolve, reject) => {
+      const writer = fs.createWriteStream(part);
+      res.data.on("data", (chunk) => {
+        downloaded += chunk.length;
+        if (total > 0) onStatus?.(`Downloading Java ${Math.round((downloaded / total) * 100)}%`);
+      });
+      res.data.on("error", reject);
+      writer.on("error", reject);
+      writer.on("finish", resolve);
+      res.data.pipe(writer);
     });
-    res.data.on("error", reject);
-    writer.on("error", reject);
-    writer.on("finish", resolve);
-    res.data.pipe(writer);
-  });
+    fs.renameSync(part, destPath);
+  } catch (err) {
+    try { fs.rmSync(part, { force: true }); } catch (_e) {}
+    throw err;
+  }
   return destPath;
 }
 
 async function ensureJavaInstalled(onStatus, major = 21) {
-  const base = path.join(process.env.APPDATA || process.env.USERPROFILE || ".", "FemboyClient", "runtime");
+  const base = runtimeBase();
   const javaDir = path.join(base, `jre-${major}`);
   const marker = path.join(javaDir, "java-bin.txt");
 
@@ -51,8 +82,10 @@ async function ensureJavaInstalled(onStatus, major = 21) {
 
   ensureDir(base);
   const zipPath = path.join(base, `jre-${major}.zip`);
-  const urlJre = `https://api.adoptium.net/v3/binary/latest/${major}/ga/windows/x64/jre/hotspot/normal/eclipse`;
-  const urlJdk = `https://api.adoptium.net/v3/binary/latest/${major}/ga/windows/x64/jdk/hotspot/normal/eclipse`;
+  const platform = IS_WIN ? "windows" : IS_MAC ? "mac" : "linux";
+  const arch = process.arch === "arm64" ? "aarch64" : process.arch === "ia32" ? "x86" : "x64";
+  const urlJre = `https://api.adoptium.net/v3/binary/latest/${major}/ga/${platform}/${arch}/jre/hotspot/normal/eclipse`;
+  const urlJdk = `https://api.adoptium.net/v3/binary/latest/${major}/ga/${platform}/${arch}/jdk/hotspot/normal/eclipse`;
   onStatus?.(`Java ${major} not found. Downloading Java ${major} (Temurin)...`);
   try {
     await downloadFile(urlJre, zipPath, onStatus);
@@ -62,28 +95,50 @@ async function ensureJavaInstalled(onStatus, major = 21) {
   }
 
   onStatus?.(`Extracting Java ${major}...`);
-  fs.rmSync(javaDir, { recursive: true, force: true });
-  ensureDir(javaDir);
-  await extract(zipPath, { dir: javaDir });
+  // Extract into a staging folder first: a broken archive must never destroy a
+  // runtime that was already working.
+  const staging = path.join(base, `.staging-jre-${major}`);
+  fs.rmSync(staging, { recursive: true, force: true });
+  ensureDir(staging);
+  try {
+    await extract(zipPath, { dir: staging });
 
-  // find java.exe inside extracted folder
-  let found = null;
-  const walk = (dir, depth = 0) => {
-    if (found || depth > 5) return;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full, depth + 1);
-      else if (/^javaw?\.exe$/i.test(entry.name) && full.toLowerCase().includes("\\bin\\")) { found = full; return; }
+    let found = null;
+    const walk = (dir, depth = 0) => {
+      if (found || depth > 6) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full, depth + 1);
+        else if ((entry.name.toLowerCase() === JAVA_BIN || entry.name.toLowerCase() === JAVA_WIN_BIN)
+            && path.basename(path.dirname(full)) === "bin") {
+          found = full;
+          return;
+        }
+      }
+    };
+    walk(staging, 0);
+    if (found && IS_WIN) {
+      const javaw = path.join(path.dirname(found), "javaw.exe");
+      if (fs.existsSync(javaw)) found = javaw;
     }
-  };
-  walk(javaDir, 0);
 
-  try { fs.rmSync(zipPath, { force: true }); } catch (_e) {}
-  const foundMajor = found ? getJavaMajorVersion(found) : null;
-  if (!found || !foundMajor || foundMajor < major) throw new Error(`Java ${major} downloaded but could not be verified.`);
-  fs.writeFileSync(marker, found, "utf-8");
-  onStatus?.(`Java ready: ${found}`);
-  return found;
+    const foundMajor = found ? getJavaMajorVersion(found) : null;
+    if (!found || !foundMajor || foundMajor < major) {
+      throw new Error(`Java ${major} downloaded but could not be verified.`);
+    }
+
+    fs.rmSync(javaDir, { recursive: true, force: true });
+    fs.renameSync(staging, javaDir);
+    found = path.join(javaDir, path.relative(staging, found));
+    fs.writeFileSync(marker, found, "utf-8");
+    onStatus?.(`Java ready: ${found}`);
+    return found;
+  } catch (err) {
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch (_e) {}
+    throw err;
+  } finally {
+    try { fs.rmSync(zipPath, { force: true }); } catch (_e) {}
+  }
 }
 
 function normalizeVersion(version) {
@@ -105,7 +160,7 @@ function getJavaMajorVersion(javaPath) {
   if (!out) return null;
   // examples: "1.8.0_402", "17.0.10", "21.0.2", "25"
   const m = out.match(/version\s+"([^"]+)"/i) || out.match(/openjdk\s+version\s+"([^"]+)"/i);
-  const ver = m ? m[1] : (out.match(/\b(\d+(?:\.\d+)*)\b/) || [])[1];
+  const ver = m ? m[1] : null;
   if (!ver) return null;
   const parts = ver.split(".");
   if (parts[0] === "1" && parts[1]) return Number(parts[1]); // legacy 1.8
@@ -157,76 +212,100 @@ function resolveJavaPath(configured, onStatus, requiredMajor = 8) {
   // 2) plain "java" on PATH
   if (ok("java")) return "java";
 
-  // 3) Windows "where java"
+  // 3) `where` / `which`
   try {
-    const where = spawnSync("where", ["java"], { encoding: "utf-8", windowsHide: true, timeout: 8000 });
-    const lines = String(where.stdout || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const probe = spawnSync(IS_WIN ? "where" : "which", ["java"], {
+      encoding: "utf-8", windowsHide: true, timeout: 8000
+    });
+    const lines = String(probe.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     for (const line of lines) {
       if (fs.existsSync(line) && ok(line)) return line;
     }
   } catch (_e) {}
 
-  // 4) common install locations
   const candidates = [];
-  const roots = [
-    process.env["ProgramFiles"],
-    process.env["ProgramFiles(x86)"],
-    process.env["LOCALAPPDATA"] ? path.join(process.env["LOCALAPPDATA"], "Programs") : null,
-    process.env["USERPROFILE"] ? path.join(process.env["USERPROFILE"], "scoop", "apps") : null,
-    "C:\\Program Files",
-    "C:\\Program Files (x86)"
-  ].filter(Boolean);
+  const pushBin = (home) => {
+    if (!home) return;
+    candidates.push(path.join(home, "bin", IS_WIN ? "javaw.exe" : "java"));
+    candidates.push(path.join(home, "bin", "java"));
+  };
 
-  for (const root of roots) {
-    for (const name of ["Eclipse Adoptium", "Microsoft", "Java", "Zulu", "BellSoft", "AdoptOpenJDK", "Temurin", "Amazon Corretto"]) {
-      const base = path.join(root, name);
+  if (IS_WIN) {
+    // 4) common installer locations
+    const roots = [
+      process.env["ProgramFiles"],
+      process.env["ProgramFiles(x86)"],
+      process.env["LOCALAPPDATA"] ? path.join(process.env["LOCALAPPDATA"], "Programs") : null,
+      process.env["USERPROFILE"] ? path.join(process.env["USERPROFILE"], "scoop", "apps") : null,
+      "C:\\Program Files",
+      "C:\\Program Files (x86)"
+    ].filter(Boolean);
+
+    for (const root of roots) {
+      for (const name of ["Eclipse Adoptium", "Microsoft", "Java", "Zulu", "BellSoft", "AdoptOpenJDK", "Temurin", "Amazon Corretto"]) {
+        const base = path.join(root, name);
+        try {
+          if (!fs.existsSync(base)) continue;
+          for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+            if (entry.isDirectory()) pushBin(path.join(base, entry.name));
+          }
+        } catch (_e) {}
+      }
+    }
+
+    // 5) Minecraft's own runtimes
+    const mcRuntimeRoots = [
+      path.join(process.env["LOCALAPPDATA"] || "", "Packages", "Microsoft.4297127D64EC6_8wekyb3d8bbwe", "LocalCache", "Local", "runtime"),
+      path.join(process.env["ProgramFiles(x86)"] || "", "Minecraft Launcher", "runtime"),
+      path.join(process.env["APPDATA"] || "", ".minecraft", "runtime")
+    ].filter((p) => p && path.isAbsolute(p));
+    for (const mcRuntime of mcRuntimeRoots) {
       try {
-        if (!fs.existsSync(base)) continue;
-        for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+        if (!fs.existsSync(mcRuntime)) continue;
+        const walk = (dir, depth = 0) => {
+          if (depth > 4) return;
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full, depth + 1);
+            else if (entry.isFile() && /^javaw?\.exe$/i.test(entry.name)) candidates.push(full);
+          }
+        };
+        walk(mcRuntime, 0);
+      } catch (_e) {}
+    }
+  } else if (IS_MAC) {
+    candidates.push("/usr/bin/java", "/usr/local/bin/java", "/opt/homebrew/bin/java");
+    try {
+      const root = "/Library/Java/JavaVirtualMachines";
+      if (fs.existsSync(root)) {
+        for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
           if (!entry.isDirectory()) continue;
-          candidates.push(path.join(base, entry.name, "bin", "javaw.exe"));
-          candidates.push(path.join(base, entry.name, "bin", "java.exe"));
+          const home = path.join(root, entry.name, "Contents", "Home");
+          if (fs.existsSync(home)) pushBin(home);
+        }
+      }
+    } catch (_e) {}
+  } else {
+    candidates.push("/usr/bin/java", "/usr/local/bin/java", "/snap/bin/java");
+    for (const root of ["/usr/lib/jvm", "/opt/java"]) {
+      try {
+        if (!fs.existsSync(root)) continue;
+        for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+          if (entry.isDirectory()) pushBin(path.join(root, entry.name));
         }
       } catch (_e) {}
     }
   }
 
-  // Minecraft runtime locations
-  const mcRuntimeRoots = [
-    path.join(process.env["LOCALAPPDATA"] || "", "Packages", "Microsoft.4297127D64EC6_8wekyb3d8bbwe", "LocalCache", "Local", "runtime"),
-    path.join(process.env["ProgramFiles(x86)"] || "", "Minecraft Launcher", "runtime"),
-    path.join(process.env["APPDATA"] || "", ".minecraft", "runtime")
-  ].filter(Boolean);
-
-  for (const mcRuntime of mcRuntimeRoots) {
-    try {
-      if (!fs.existsSync(mcRuntime)) continue;
-      const walk = (dir, depth = 0) => {
-        if (depth > 4) return;
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-          const full = path.join(dir, entry.name);
-          if (entry.isDirectory()) walk(full, depth + 1);
-          else if (entry.isFile() && /^javaw?\.exe$/i.test(entry.name)) candidates.push(full);
-        }
-      };
-      walk(mcRuntime, 0);
-    } catch (_e) {}
-  }
-
   // JAVA_HOME
-  if (process.env["JAVA_HOME"]) {
-    candidates.push(path.join(process.env["JAVA_HOME"], "bin", "javaw.exe"));
-    candidates.push(path.join(process.env["JAVA_HOME"], "bin", "java.exe"));
-  }
+  if (process.env["JAVA_HOME"]) pushBin(process.env["JAVA_HOME"]);
 
   // Our own managed runtimes
-  const managed = path.join(process.env.APPDATA || process.env.USERPROFILE || ".", "FemboyClient", "runtime");
+  const managed = runtimeBase();
   try {
     if (fs.existsSync(managed)) {
       for (const entry of fs.readdirSync(managed, { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue;
-        candidates.push(path.join(managed, entry.name, "bin", "javaw.exe"));
-        candidates.push(path.join(managed, entry.name, "bin", "java.exe"));
+        if (entry.isDirectory() && !entry.name.startsWith(".")) pushBin(path.join(managed, entry.name));
       }
     }
   } catch (_e) {}
@@ -244,8 +323,16 @@ function resolveJavaPath(configured, onStatus, requiredMajor = 8) {
 function companionJarNameForMc(mcVersion) {
   const v = normalizeVersion(mcVersion);
   const exact = {
+    "1.16.5": "femboy-companion-mc1.16.5.jar",
+    "1.18.2": "femboy-companion-mc1.18.2.jar",
+    "1.19.2": "femboy-companion-mc1.19.2.jar",
+    "1.20.1": "femboy-companion-mc1.20.1.jar",
+    "1.21.1": "femboy-companion-mc1.21.1.jar",
+    "1.21.10": "femboy-companion-mc1.21.10.jar",
     "1.21.11": "femboy-companion-mc1.21.11.jar",
-    "1.21.10": "femboy-companion-mc1.21.10.jar"
+    "26.1.2": "femboy-companion-mc26.1.2.jar",
+    "26.2": "femboy-companion-mc26.2.jar",
+    "26.3": "femboy-companion-mc26.3.jar"
   };
   // Never fall back to another version's jar: the mod's fabric.mod.json pins the
   // exact Minecraft version, so a mismatched jar only produces a load error.
@@ -295,14 +382,21 @@ function hasModJar(modsDir, patterns) {
 
 async function downloadToFile(url, destPath) {
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  const part = tempPathFor(destPath);
   const res = await axios.get(url, { responseType: "stream", timeout: 120000, headers: { "User-Agent": UA } });
-  await new Promise((resolve, reject) => {
-    const writer = fs.createWriteStream(destPath);
-    res.data.on("error", reject);
-    writer.on("error", reject);
-    writer.on("finish", resolve);
-    res.data.pipe(writer);
-  });
+  try {
+    await new Promise((resolve, reject) => {
+      const writer = fs.createWriteStream(part);
+      res.data.on("error", reject);
+      writer.on("error", reject);
+      writer.on("finish", resolve);
+      res.data.pipe(writer);
+    });
+    fs.renameSync(part, destPath);
+  } catch (err) {
+    try { fs.rmSync(part, { force: true }); } catch (_e) {}
+    throw err;
+  }
 }
 
 async function ensureFabricApi(gameDir, mcVersion, loader, onStatus) {
@@ -339,10 +433,12 @@ async function ensureFabricApi(gameDir, mcVersion, loader, onStatus) {
   const file = (best.files || []).find((f) => f.primary) || (best.files || [])[0];
   if (!file?.url || !file?.filename) throw new Error("Fabric API download file missing.");
 
-  const dest = path.join(modsDir, file.filename);
+  const fileName = path.basename(String(file.filename));
+  if (!/\.jar$/i.test(fileName)) throw new Error("Fabric API returned an unexpected file.");
+  const dest = path.join(modsDir, fileName);
   await downloadToFile(file.url, dest);
-  onStatus?.(`Installed Fabric API: ${file.filename}`);
-  return { ok: true, file: file.filename };
+  onStatus?.(`Installed Fabric API: ${fileName}`);
+  return { ok: true, file: fileName };
 }
 
 function ensureBundledCompanionMod(gameDir, onStatus, mcVersion) {
@@ -405,7 +501,7 @@ function ensureBundledCompanionMod(gameDir, onStatus, mcVersion) {
 async function launchMinecraft({ profile, config, onStatus, onProgress, onClose }) {
   if (!profile) throw new Error("No profile selected.");
 
-  const root = profile.gameDir || config.gameDir || path.join(process.env.APPDATA || "", ".minecraft");
+  const root = profile.gameDir || config.gameDir || defaultGameDir();
   ensureDir(root);
   ensureDir(path.join(root, "mods"));
 
@@ -476,21 +572,40 @@ async function launchMinecraft({ profile, config, onStatus, onProgress, onClose 
 
   const launchPromise = launcher.launch(opts);
 
-  // minecraft-launcher-core resolves when launched; capture child process via events
-  // Some versions emit 'data' only; we also hook close.
+  // minecraft-launcher-core emits close itself and resolves with the spawned
+  // child (or null when Java could not start).
   launcher.on("close", (code) => {
     onStatus?.("Minecraft process closed.");
     onClose?.(code);
   });
 
-  return launchPromise;
+  const child = await launchPromise;
+  currentProcess = child || null;
+  if (child) {
+    child.once("exit", () => {
+      if (currentProcess === child) currentProcess = null;
+    });
+  }
+  return child;
 }
 
 function cancelLaunch() {
-  // minecraft-launcher-core doesn't expose a stable cancel API for downloads/child process here.
-  // Best-effort: kill current process if we ever capture it.
-  if (currentProcess && !currentProcess.killed) {
-    try { currentProcess.kill(); } catch (_e) {}
+  const child = currentProcess;
+  currentProcess = null;
+  if (!child || child.killed) return false;
+
+  try {
+    if (IS_WIN && child.pid) {
+      // /t kills the JVM's children too, so a crash dialog can't keep the
+      // process tree alive after cancel.
+      spawnSync("taskkill", ["/pid", String(child.pid), "/f", "/t"], { windowsHide: true, timeout: 8000 });
+    } else {
+      child.kill("SIGTERM");
+    }
+    return true;
+  } catch (_e) {
+    try { child.kill(); } catch (_e2) {}
+    return false;
   }
 }
 

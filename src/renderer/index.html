@@ -184,15 +184,15 @@
 
           <div class="subtab-panel active" id="subtab-mods">
             <div class="mods-search-row">
-              <input id="mods-query" class="input" placeholder="Search mods... (e.g. sodium, iris, fabric api)" />
-              <select id="mods-loader" class="input input-select">
+              <input id="mods-query" class="input" placeholder="Search mods... (e.g. sodium, iris, fabric api)" aria-label="Search mods" />
+              <select id="mods-loader" class="input input-select" aria-label="Loader filter">
                 <option value="">Any loader</option>
                 <option value="fabric">Fabric</option>
                 <option value="forge">Forge</option>
                 <option value="quilt">Quilt</option>
                 <option value="neoforge">NeoForge</option>
               </select>
-              <select id="mods-version" class="input input-select"><option value="">Any version</option></select>
+              <select id="mods-version" class="input input-select" aria-label="Minecraft version filter"><option value="">Any version</option></select>
               <button class="btn-primary" id="btn-mods-search">Search</button>
             </div>
             <div id="mods-results" class="mods-results"></div>
@@ -206,15 +206,15 @@
           <div class="subtab-panel" id="subtab-modpacks">
             <div class="muted" style="margin-bottom:12px;">Modpacks install into the selected instance folder.</div>
             <div class="mods-search-row">
-              <input id="packs-query" class="input" placeholder="Search modpacks... (e.g. Better MC, Fabulously Optimized)" />
-              <select id="packs-loader" class="input input-select">
+              <input id="packs-query" class="input" placeholder="Search modpacks... (e.g. Better MC, Fabulously Optimized)" aria-label="Search modpacks" />
+              <select id="packs-loader" class="input input-select" aria-label="Loader filter">
                 <option value="">Any loader</option>
                 <option value="fabric">Fabric</option>
                 <option value="forge">Forge</option>
                 <option value="quilt">Quilt</option>
                 <option value="neoforge">NeoForge</option>
               </select>
-              <select id="packs-version" class="input input-select"><option value="">Any version</option></select>
+              <select id="packs-version" class="input input-select" aria-label="Minecraft version filter"><option value="">Any version</option></select>
               <button class="btn-primary" id="btn-packs-search">Search</button>
             </div>
             <div id="packs-results" class="mods-results"></div>
@@ -332,6 +332,7 @@
                 <input id="set-gamedir" class="input" />
                 <button class="btn-secondary btn-small" id="btn-pick-gamedir">Browse</button>
               </div>
+              <span class="muted field-hint">Base folder for new instances. Existing instances keep their own folder.</span>
             </label>
             <label class="field field-full">
               <span>RAM Allocation: <strong id="ram-value-label">4 GB</strong></span>
@@ -412,7 +413,7 @@
     </div>
   </div>
 
-  <div id="modal" class="modal hidden">
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <h3 id="modal-title">New Instance</h3>
       <div class="settings-grid">
@@ -437,7 +438,7 @@
     </div>
   </div>
 
-  <div id="instance-modal" class="modal hidden">
+  <div id="instance-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="inst-title">
     <div class="modal-card modal-card-wide">
       <div class="instance-modal-head">
         <div>

@@ -49,18 +49,26 @@ function createWindow() {
   });
 }
 
-async function syncCompanionToAllInstances(cfg) {
-  const profiles = (cfg?.profiles || []).filter((p) => ["fabric", "quilt"].includes(String(p.type || "").toLowerCase()));
-  for (const p of profiles) {
-    const dir = p.gameDir || cfg?.gameDir;
-    if (!dir) continue;
-    ensureBundledCompanionMod(dir, (msg) => send("launch:status", msg), p.version || "1.20.1");
-    try {
-      await ensureFabricApi(dir, p.version || "1.20.1", p.type || "fabric", (msg) => send("launch:status", msg));
-    } catch (err) {
-      send("launch:status", `Fabric API auto-install skipped for ${p.name}: ${err?.message || String(err)}`);
+let companionSync = null;
+
+function syncCompanionToAllInstances(cfg) {
+  // Startup and config:set can both ask for a sync; running two at once makes
+  // them race on the same mods folder.
+  if (companionSync) return companionSync;
+  companionSync = (async () => {
+    const profiles = (cfg?.profiles || []).filter((p) => ["fabric", "quilt"].includes(String(p.type || "").toLowerCase()));
+    for (const p of profiles) {
+      const dir = p.gameDir || cfg?.gameDir;
+      if (!dir) continue;
+      ensureBundledCompanionMod(dir, (msg) => send("launch:status", msg), p.version || "1.20.1");
+      try {
+        await ensureFabricApi(dir, p.version || "1.20.1", p.type || "fabric", (msg) => send("launch:status", msg));
+      } catch (err) {
+        send("launch:status", `Fabric API auto-install skipped for ${p.name}: ${err?.message || String(err)}`);
+      }
     }
-  }
+  })().finally(() => { companionSync = null; });
+  return companionSync;
 }
 
 app.whenReady().then(() => {
@@ -87,6 +95,60 @@ function send(channel, payload) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Renderer sandbox
+// ---------------------------------------------------------------------------
+
+// Everything the renderer is allowed to touch: the managed instance root, the
+// configured game folders and the bundled companion folder. Without this, any
+// renderer script could delete or rename arbitrary files through the IPC bridge.
+function allowedRoots() {
+  const roots = new Set();
+  try {
+    const cfg = loadConfig();
+    if (cfg.instancesDir) roots.add(path.resolve(cfg.instancesDir));
+    if (cfg.gameDir) roots.add(path.resolve(cfg.gameDir));
+    for (const p of cfg.profiles || []) {
+      if (p?.gameDir) roots.add(path.resolve(p.gameDir));
+    }
+  } catch (_e) {}
+  try { roots.add(path.resolve(app.getPath("userData"))); } catch (_e) {}
+  try { roots.add(path.resolve(app.getPath("appData"), "FemboyClient")); } catch (_e) {}
+  try { roots.add(path.resolve(process.resourcesPath, "companion-mod")); } catch (_e) {}
+  try { roots.add(path.resolve(__dirname, "..", "..", "companion-mod")); } catch (_e) {}
+  return [...roots];
+}
+
+function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+function requireAllowedPath(target, label = "path") {
+  if (typeof target !== "string" || !target.trim()) throw new Error(`No ${label} provided.`);
+  const resolved = path.resolve(target);
+  if (!allowedRoots().some((root) => isInside(resolved, root))) {
+    throw new Error(`That ${label} is outside the launcher's instance folders.`);
+  }
+  return resolved;
+}
+
+// Never hand Microsoft tokens or the raw mclc auth to the renderer.
+function publicConfig(cfg) {
+  return { ...cfg, account: sanitizeAccount(cfg?.account) };
+}
+
+function safeConfigPatch(patch) {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) return {};
+  const next = {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === "account") continue; // account changes go through auth only
+    if (value === undefined) continue;
+    next[key] = value;
+  }
+  return next;
+}
+
 // Window controls
 ipcMain.handle("window:minimize", () => mainWindow?.minimize());
 ipcMain.handle("window:maximize", () => {
@@ -97,31 +159,32 @@ ipcMain.handle("window:maximize", () => {
 ipcMain.handle("window:close", () => mainWindow?.close());
 
 // Config
-ipcMain.handle("config:get", async () => loadConfig());
+ipcMain.handle("config:get", async () => publicConfig(loadConfig()));
 ipcMain.handle("config:set", async (_e, patch) => {
   const current = loadConfig();
-  const next = { ...current, ...patch };
+  const next = { ...current, ...safeConfigPatch(patch) };
   saveConfig(next);
   if (patch && (patch.profiles || patch.selectedProfileId || patch.instancesDir)) {
     void syncCompanionToAllInstances(next).catch(() => {});
   }
-  return next;
+  return publicConfig(next);
 });
 ipcMain.handle("config:reset", async () => {
-  saveConfig(defaultConfig());
-  return defaultConfig();
+  const cfg = defaultConfig();
+  saveConfig(cfg);
+  return publicConfig(cfg);
 });
 
 // Files / folders (instance management)
 ipcMain.handle("files:listDir", async (_e, dirPath) => {
   try {
-    if (typeof dirPath !== "string" || !dirPath.trim()) return { ok: false, message: "No path.", items: [] };
-    if (!fs.existsSync(dirPath)) return { ok: true, items: [] };
-    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    const dir = requireAllowedPath(dirPath, "folder");
+    if (!fs.existsSync(dir)) return { ok: true, items: [] };
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
     const items = entries.map((e) => ({
       name: e.name,
       isDir: e.isDirectory(),
-      path: path.join(dirPath, e.name)
+      path: path.join(dir, e.name)
     })).sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1));
     return { ok: true, items };
   } catch (err) {
@@ -130,11 +193,11 @@ ipcMain.handle("files:listDir", async (_e, dirPath) => {
 });
 ipcMain.handle("files:delete", async (_e, targetPath) => {
   try {
-    if (typeof targetPath !== "string" || !targetPath.trim()) return { ok: false, message: "No path." };
-    if (!fs.existsSync(targetPath)) return { ok: false, message: "File not found." };
-    const stat = fs.statSync(targetPath);
-    if (stat.isDirectory()) fs.rmSync(targetPath, { recursive: true, force: true });
-    else fs.unlinkSync(targetPath);
+    const target = requireAllowedPath(targetPath, "file");
+    if (!fs.existsSync(target)) return { ok: false, message: "File not found." };
+    const stat = fs.statSync(target);
+    if (stat.isDirectory()) fs.rmSync(target, { recursive: true, force: true });
+    else fs.unlinkSync(target);
     return { ok: true };
   } catch (err) {
     return { ok: false, message: err?.message || String(err) };
@@ -142,22 +205,21 @@ ipcMain.handle("files:delete", async (_e, targetPath) => {
 });
 ipcMain.handle("files:rename", async (_e, fromPath, toPath) => {
   try {
-    if (typeof fromPath !== "string" || !fromPath.trim() || typeof toPath !== "string" || !toPath.trim()) {
-      return { ok: false, message: "Invalid path." };
-    }
-    if (!fs.existsSync(fromPath)) return { ok: false, message: "File not found." };
-    fs.mkdirSync(path.dirname(toPath), { recursive: true });
-    fs.renameSync(fromPath, toPath);
-    return { ok: true, path: toPath };
+    const from = requireAllowedPath(fromPath, "source path");
+    const to = requireAllowedPath(toPath, "destination path");
+    if (!fs.existsSync(from)) return { ok: false, message: "File not found." };
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.renameSync(from, to);
+    return { ok: true, path: to };
   } catch (err) {
     return { ok: false, message: err?.message || String(err) };
   }
 });
 ipcMain.handle("files:ensureDir", async (_e, dirPath) => {
   try {
-    if (typeof dirPath !== "string" || !dirPath.trim()) return { ok: false, message: "No path." };
-    fs.mkdirSync(dirPath, { recursive: true });
-    return { ok: true, path: dirPath };
+    const dir = requireAllowedPath(dirPath, "folder");
+    fs.mkdirSync(dir, { recursive: true });
+    return { ok: true, path: dir };
   } catch (err) {
     return { ok: false, message: err?.message || String(err) };
   }
@@ -180,21 +242,35 @@ ipcMain.handle("dialog:selectFile", async (_e, filters) => {
 ipcMain.handle("shell:openExternal", async (_e, url) => {
   if (typeof url === "string" && /^https?:\/\//i.test(url)) {
     await shell.openExternal(url);
+    return { ok: true };
   }
+  return { ok: false, message: "Only http(s) links can be opened." };
 });
 ipcMain.handle("shell:openPath", async (_e, targetPath) => {
-  if (typeof targetPath === "string" && targetPath.trim()) {
-    const err = await shell.openPath(targetPath);
+  try {
+    const target = requireAllowedPath(targetPath, "folder");
+    const err = await shell.openPath(target);
     return { ok: !err, message: err || "" };
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
   }
-  return { ok: false, message: "No path provided." };
 });
 
 // Modrinth
-ipcMain.handle("mods:search", async (_e, args) => searchMods(args || {}));
-ipcMain.handle("modpacks:search", async (_e, args) => searchModpacks(args || {}));
-ipcMain.handle("mods:versions", async (_e, args) => getProjectVersions(args || {}));
-ipcMain.handle("mods:project", async (_e, args) => getProject(args?.projectId || args?.slug || ""));
+function modrinthHandler(name, fn) {
+  ipcMain.handle(name, async (_e, args) => {
+    try {
+      return await fn(args || {});
+    } catch (err) {
+      return { ok: false, message: err?.message || String(err) };
+    }
+  });
+}
+
+modrinthHandler("mods:search", (args) => searchMods(args));
+modrinthHandler("modpacks:search", (args) => searchModpacks(args));
+modrinthHandler("mods:versions", (args) => getProjectVersions(args));
+modrinthHandler("mods:project", (args) => getProject(args.projectId || args.slug || ""));
 ipcMain.handle("mods:installed", async (_e, args) => {
   const cfg = loadConfig();
   const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId)
@@ -205,31 +281,44 @@ ipcMain.handle("mods:installed", async (_e, args) => {
   return getInstalledMods({ gameDir });
 });
 ipcMain.handle("mods:install", async (_e, args) => {
-  const cfg = loadConfig();
-  const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId) || (cfg.profiles || [])[0];
-  const gameDir = profile?.gameDir || cfg.gameDir;
-  return downloadMod({ ...args, gameDir }, (p) => send("mods:progress", p));
+  try {
+    const cfg = loadConfig();
+    const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId)
+      || (!args?.profileId ? (cfg.profiles || [])[0] : null);
+    if (!profile) return { ok: false, message: "That instance no longer exists." };
+    const gameDir = profile?.gameDir || cfg.gameDir;
+    if (!gameDir) return { ok: false, message: "No game folder is configured for this instance." };
+    return await downloadMod({ ...args, gameDir }, (p) => send("mods:progress", p));
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
+  }
 });
 ipcMain.handle("modpacks:install", async (_e, args) => {
-  const cfg = loadConfig();
-  const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId) || (cfg.profiles || [])[0];
-  if (!profile) return { ok: false, message: "No profile selected." };
-  const gameDir = profile.gameDir || cfg.gameDir;
-  fs.mkdirSync(gameDir, { recursive: true });
-  const res = await installModpack({ ...args, gameDir }, (p) => send("mods:progress", p));
+  try {
+    const cfg = loadConfig();
+    const profile = (cfg.profiles || []).find((p) => p.id === args?.profileId)
+      || (!args?.profileId ? (cfg.profiles || [])[0] : null);
+    if (!profile) return { ok: false, message: "That instance no longer exists." };
+    const gameDir = profile.gameDir || cfg.gameDir;
+    if (!gameDir) return { ok: false, message: "No game folder is configured for this instance." };
+    fs.mkdirSync(gameDir, { recursive: true });
+    const res = await installModpack({ ...args, gameDir }, (p) => send("mods:progress", p));
 
-  // If modpack declares minecraft/loader deps, update profile to match (nice UX)
-  if (res?.ok && res.dependencies) {
-    const deps = res.dependencies;
-    if (deps.minecraft) profile.version = deps.minecraft;
-    if (deps["fabric-loader"]) { profile.type = "fabric"; profile.modloader = "fabric"; }
-    else if (deps["forge"]) { profile.type = "forge"; profile.modloader = "forge"; }
-    else if (deps["neoforge"]) { profile.type = "neoforge"; profile.modloader = "neoforge"; }
-    else if (deps["quilt-loader"]) { profile.type = "quilt"; profile.modloader = "quilt"; }
-    saveConfig(cfg);
-    send("config:updated", cfg);
+    // If modpack declares minecraft/loader deps, update profile to match (nice UX)
+    if (res?.ok && res.dependencies) {
+      const deps = res.dependencies;
+      if (deps.minecraft) profile.version = deps.minecraft;
+      if (deps["fabric-loader"]) { profile.type = "fabric"; profile.modloader = "fabric"; }
+      else if (deps["forge"]) { profile.type = "forge"; profile.modloader = "forge"; }
+      else if (deps["neoforge"]) { profile.type = "neoforge"; profile.modloader = "neoforge"; }
+      else if (deps["quilt-loader"]) { profile.type = "quilt"; profile.modloader = "quilt"; }
+      saveConfig(cfg);
+      send("config:updated", publicConfig(cfg));
+    }
+    return res;
+  } catch (err) {
+    return { ok: false, message: err?.message || String(err) };
   }
-  return res;
 });
 
 ipcMain.handle("mods:installLocal", async (_e, { profileId, jarPath }) => {
@@ -346,6 +435,7 @@ ipcMain.handle("update:state", async () => {
 
 // Launch
 ipcMain.handle("launch:start", async (_e, profile) => {
+  if (activeLaunch) return { ok: false, message: "A launch is already in progress." };
   const cfg = loadConfig();
   activeLaunch = launchMinecraft({
     profile,
@@ -358,7 +448,19 @@ ipcMain.handle("launch:start", async (_e, profile) => {
     }
   });
   try {
-    await activeLaunch;
+    const child = await activeLaunch;
+    if (!child) {
+      activeLaunch = null;
+      const message = "Minecraft could not start. The launcher log has the Java error.";
+      send("launch:error", { message });
+      return { ok: false, message };
+    }
+    if (cfg.closeOnLaunch === true && mainWindow && !mainWindow.isDestroyed()) {
+      // Delay slightly so the status line and progress bar render before closing.
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+      }, 1200);
+    }
     return { ok: true };
   } catch (err) {
     activeLaunch = null;
@@ -369,11 +471,9 @@ ipcMain.handle("launch:start", async (_e, profile) => {
 });
 
 ipcMain.handle("launch:cancel", async () => {
-  if (activeLaunch && typeof cancelLaunch === "function") {
-    cancelLaunch();
-  }
+  const killed = cancelLaunch();
   activeLaunch = null;
-  return { ok: true };
+  return { ok: true, killed: Boolean(killed) };
 });
 
 

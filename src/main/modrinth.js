@@ -1,4 +1,5 @@
 const axios = require("axios");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const extract = require("extract-zip");
@@ -142,8 +143,19 @@ function pickBestVersion(versions, { loader = "", gameVersion = "" }) {
   return pool[0];
 }
 
-async function downloadFile(url, destPath, onProgress, labelName) {
+function hashMatches(filePath, hashes) {
+  if (!hashes || typeof hashes !== "object") return true;
+  const algo = hashes.sha512 ? "sha512" : hashes.sha1 ? "sha1" : null;
+  if (!algo) return true;
+  const expected = String(hashes[algo] || "").toLowerCase();
+  if (!expected) return true;
+  const actual = crypto.createHash(algo).update(fs.readFileSync(filePath)).digest("hex").toLowerCase();
+  return actual === expected;
+}
+
+async function downloadFile(url, destPath, onProgress, labelName, hashes) {
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  const part = `${destPath}.part`;
   const res = await axios.get(url, {
     responseType: "stream",
     headers: { "User-Agent": UA },
@@ -151,25 +163,34 @@ async function downloadFile(url, destPath, onProgress, labelName) {
   });
   const total = Number(res.headers["content-length"] || 0);
   let downloaded = 0;
-  await new Promise((resolve, reject) => {
-    const writer = fs.createWriteStream(destPath);
-    res.data.on("data", (chunk) => {
-      downloaded += chunk.length;
-      if (total > 0) {
-        onProgress?.({
-          phase: "download",
-          percent: (downloaded / total) * 100,
-          downloaded,
-          total,
-          label: `Downloading ${labelName || path.basename(destPath)} ${Math.round((downloaded / total) * 100)}%`
-        });
-      }
+  try {
+    await new Promise((resolve, reject) => {
+      const writer = fs.createWriteStream(part);
+      res.data.on("data", (chunk) => {
+        downloaded += chunk.length;
+        if (total > 0) {
+          onProgress?.({
+            phase: "download",
+            percent: (downloaded / total) * 100,
+            downloaded,
+            total,
+            label: `Downloading ${labelName || path.basename(destPath)} ${Math.round((downloaded / total) * 100)}%`
+          });
+        }
+      });
+      res.data.on("error", reject);
+      writer.on("error", reject);
+      writer.on("finish", resolve);
+      res.data.pipe(writer);
     });
-    res.data.on("error", reject);
-    writer.on("error", reject);
-    writer.on("finish", resolve);
-    res.data.pipe(writer);
-  });
+    if (!hashMatches(part, hashes)) {
+      throw new Error(`Checksum mismatch for ${labelName || path.basename(destPath)}.`);
+    }
+    fs.renameSync(part, destPath);
+  } catch (err) {
+    try { fs.rmSync(part, { force: true }); } catch (_e) {}
+    throw err;
+  }
   return destPath;
 }
 
@@ -197,17 +218,22 @@ async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gam
   const file = (best.files || []).find((f) => f.primary) || (best.files || [])[0];
   if (!file || !file.url) return { ok: false, message: "No downloadable file found." };
 
+  const fileName = path.basename(String(file.filename || ""));
+  if (!/\.jar(\.disabled)?$/i.test(fileName)) {
+    return { ok: false, message: "That project did not return a jar file." };
+  }
+
   const modsDir = path.join(gameDir, "mods");
   fs.mkdirSync(modsDir, { recursive: true });
-  const dest = path.join(modsDir, file.filename);
+  const dest = path.join(modsDir, fileName);
 
-  report({ percent: 0, phase: "download", label: `Starting download: ${file.filename}` });
-  await downloadFile(file.url, dest, report, file.filename);
+  report({ percent: 0, phase: "download", label: `Starting download: ${fileName}` });
+  await downloadFile(file.url, dest, report, fileName, file.hashes);
   removeDuplicateModJars(dest, report);
-  report({ percent: 100, phase: "done", label: `Installed ${file.filename}` });
+  report({ percent: 100, phase: "done", label: `Installed ${fileName}` });
 
   recordInstalled(gameDir, projectId, {
-    file: file.filename,
+    file: fileName,
     title: title || null,
     slug: slug || null,
     version: best.version_number,
@@ -216,7 +242,7 @@ async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gam
 
   return {
     ok: true,
-    fileName: file.filename,
+    fileName,
     path: dest,
     version: best.version_number,
     versionId: best.id,
@@ -226,9 +252,12 @@ async function downloadMod({ projectId, slug, gameVersion = "", loader = "", gam
 }
 
 function safeJoin(base, rel) {
-  const target = path.resolve(base, rel);
   const baseResolved = path.resolve(base);
-  if (!target.startsWith(baseResolved)) throw new Error("Unsafe path in modpack.");
+  const target = path.resolve(baseResolved, String(rel || ""));
+  const relative = path.relative(baseResolved, target);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error("Unsafe path in modpack.");
+  }
   return target;
 }
 
@@ -247,10 +276,23 @@ function removeDuplicateModJars(destPath, onProgress) {
     if (path.basename(dir).toLowerCase() !== "mods") return;
     const incomingBase = modBaseName(base);
     if (!incomingBase || incomingBase.length < 4) return;
+
+    // Only clean up files this launcher installed and recorded. A jar the user
+    // dropped in by hand must never be deleted just because its name looks
+    // similar to a freshly installed mod.
+    const gameDir = path.dirname(dir);
+    const manifest = readManifest(gameDir);
+    const managed = new Set(
+      Object.values(manifest)
+        .map((entry) => (entry && entry.file ? String(entry.file).toLowerCase() : ""))
+        .filter(Boolean)
+    );
+
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isFile()) continue;
       if (!/\.jar(\.disabled)?$/i.test(entry.name)) continue;
       if (entry.name.toLowerCase() === base.toLowerCase()) continue;
+      if (!managed.has(entry.name.toLowerCase())) continue;
       const otherBase = modBaseName(entry.name);
       if (otherBase === incomingBase) {
         fs.rmSync(path.join(dir, entry.name), { force: true });
@@ -296,61 +338,68 @@ async function installModpack({ projectId, slug, gameVersion = "", loader = "", 
 
   const tmpDir = path.join(gameDir, ".tmp-modpack");
   fs.mkdirSync(tmpDir, { recursive: true });
-  const mrpackPath = path.join(tmpDir, file.filename || `${slug || "modpack"}.mrpack`);
+  const mrpackPath = path.join(tmpDir, path.basename(String(file.filename || `${slug || "modpack"}.mrpack`)));
 
-  report({ label: `Downloading modpack ${file.filename}...` });
-  await downloadFile(file.url, mrpackPath, report, file.filename);
-
-  const extractDir = path.join(tmpDir, "extracted");
-  fs.rmSync(extractDir, { recursive: true, force: true });
-  fs.mkdirSync(extractDir, { recursive: true });
-  report({ label: "Extracting modpack..." });
-  await extract(mrpackPath, { dir: extractDir });
-
-  const indexPath = path.join(extractDir, "modrinth.index.json");
   let index = null;
-  if (fs.existsSync(indexPath)) {
-    index = JSON.parse(fs.readFileSync(indexPath, "utf-8"));
-  }
+  const deps = {};
+  try {
+    report({ label: `Downloading modpack ${file.filename}...` });
+    await downloadFile(file.url, mrpackPath, report, path.basename(mrpackPath), file.hashes);
 
-  // Download files from index
-  if (index && Array.isArray(index.files)) {
-    const total = index.files.length;
-    let done = 0;
-    for (const entry of index.files) {
-      const rel = entry.path || entry?.downloads?.[0]?.split("/").pop();
-      if (!rel) continue;
-      // Only install client/server-common files; skip server-only env
-      const env = entry.env || {};
-      if (env.client === "unsupported") { done++; continue; }
-      const url = Array.isArray(entry.downloads) && entry.downloads[0];
-      if (!url) { done++; continue; }
-      const dest = safeJoin(gameDir, rel);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      done++;
-      report({ phase: "download", label: `Downloading modpack file ${done}/${total}: ${path.basename(rel)}`, percent: (done / total) * 100 });
+    const extractDir = path.join(tmpDir, "extracted");
+    fs.rmSync(extractDir, { recursive: true, force: true });
+    fs.mkdirSync(extractDir, { recursive: true });
+    report({ label: "Extracting modpack..." });
+    await extract(mrpackPath, { dir: extractDir });
+
+    const indexPath = path.join(extractDir, "modrinth.index.json");
+    if (fs.existsSync(indexPath)) {
       try {
-        await downloadFile(url, dest, null, path.basename(rel));
-        removeDuplicateModJars(dest, report);
+        index = JSON.parse(fs.readFileSync(indexPath, "utf-8"));
       } catch (err) {
-        report({ label: `Skipped ${path.basename(rel)}: ${err.message}` });
+        throw new Error(`Modpack index is unreadable: ${err.message}`);
       }
     }
-  }
 
-  // Copy overrides
-  for (const folder of ["overrides", "client-overrides"]) {
-    const src = path.join(extractDir, folder);
-    if (!fs.existsSync(src)) continue;
-    report({ label: `Applying ${folder}...` });
-    copyDir(src, gameDir);
-  }
+    // Download files from index
+    if (index && Array.isArray(index.files)) {
+      const total = index.files.length;
+      let done = 0;
+      for (const entry of index.files) {
+        const rel = entry.path || entry?.downloads?.[0]?.split("/").pop();
+        if (!rel) continue;
+        // Only install client/server-common files; skip server-only env
+        const env = entry.env || {};
+        if (env.client === "unsupported") { done++; continue; }
+        const url = Array.isArray(entry.downloads) && entry.downloads[0];
+        if (!url) { done++; continue; }
+        const dest = safeJoin(gameDir, rel);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        done++;
+        report({ phase: "download", label: `Downloading modpack file ${done}/${total}: ${path.basename(rel)}`, percent: (done / total) * 100 });
+        try {
+          await downloadFile(url, dest, null, path.basename(rel), entry.hashes);
+          removeDuplicateModJars(dest, report);
+        } catch (err) {
+          report({ label: `Skipped ${path.basename(rel)}: ${err.message}` });
+        }
+      }
+    }
 
-  // Cleanup temp
-  try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_e) {}
+    // Copy overrides
+    for (const folder of ["overrides", "client-overrides"]) {
+      const src = path.join(extractDir, folder);
+      if (!fs.existsSync(src)) continue;
+      report({ label: `Applying ${folder}...` });
+      copyDir(src, gameDir);
+    }
+
+    Object.assign(deps, (index && index.dependencies) || {});
+  } finally {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_e) {}
+  }
 
   // Return modpack metadata (useful for setting profile version/loader)
-  const deps = (index && index.dependencies) || {};
   return {
     ok: true,
     name: index?.name || slug || "Modpack",

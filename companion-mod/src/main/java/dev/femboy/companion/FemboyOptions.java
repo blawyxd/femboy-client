@@ -75,25 +75,6 @@ public final class FemboyOptions {
                     parseInt(SAVED.get("fov"), 90)));
         }
 
-        // ---- Motion blur ----------------------------------------------------
-        if (FemboySettings.on("motionblur")) {
-            save("distortion", String.valueOf(client.options.getDistortionEffectScale().getValue()));
-            setD(client.options.getDistortionEffectScale(),
-                    FemboySettings.optInt("motionblur", "amount") / 100.0);
-        } else {
-            restoreKey("distortion", () -> setD(client.options.getDistortionEffectScale(),
-                    parseDouble(SAVED.get("distortion"), 1.0)));
-        }
-
-        // ---- 2D items -------------------------------------------------------
-        if (FemboySettings.on("2ditems")) {
-            save("leaves", String.valueOf(client.options.getCutoutLeaves().getValue()));
-            setB(client.options.getCutoutLeaves(), true);
-        } else {
-            restoreKey("leaves", () -> setB(client.options.getCutoutLeaves(),
-                    Boolean.parseBoolean(SAVED.getOrDefault("leaves", "true"))));
-        }
-
         // ---- 3D skins -------------------------------------------------------
         if (FemboySettings.on("3dskins")) {
             save("shadows", String.valueOf(client.options.getEntityShadows().getValue()));
@@ -216,18 +197,23 @@ public final class FemboyOptions {
     }
 
     public static void applyTabVisibility(MinecraftClient client) {
-        if (client == null || client.inGameHud == null) return;
-        boolean hide = FemboySettings.on("tabeditor")
-                && FemboySettings.optBool("tabeditor", "always")
-                && FemboySettings.optBool("tabeditor", "hidevanilla");
-        try {
-            client.inGameHud.getPlayerListHud().setVisible(!hide);
-        } catch (Throwable ignored) {
-        }
+        // The vanilla player list is replaced through HudElementRegistry, so
+        // nothing here needs to poke the vanilla HUD's visibility flag.
     }
 
     public static void tickZoom(MinecraftClient client, boolean zoomPressed) {
         if (client == null || client.options == null) return;
+
+        if (!FemboySettings.on("zoom")) {
+            if (FemboySettings.isZoomHeld()) {
+                int restore = FemboySettings.on("fov")
+                        ? FemboySettings.optInt("fov", "value")
+                        : parseInt(SAVED.get("zoomFov"), 90);
+                setI(client.options.getFov(), restore);
+                FemboySettings.setZoomState(false);
+            }
+            return;
+        }
 
         int level = FemboySettings.optInt("zoom", "level");
         if (zoomPressed && !FemboySettings.isZoomHeld()) {

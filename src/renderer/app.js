@@ -123,11 +123,12 @@
     line.className = "log-line";
     line.innerHTML = `<span class="t">[${time}]</span>${escapeHtml(String(msg))}`;
     el.appendChild(line);
+    while (el.children.length > 400) el.removeChild(el.firstElementChild);
     el.scrollTop = el.scrollHeight;
   }
 
   function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   function toast(message, kind = "info", ttl = 4200) {
@@ -279,7 +280,9 @@
       card.querySelector('[data-action="folder"]').addEventListener("click", async () => {
         if (profile.gameDir && api?.shell?.openPath) await api.shell.openPath(profile.gameDir);
       });
-      card.querySelector('[data-action="delete"]').addEventListener("click", () => deleteProfile(profile.id));
+      card.querySelector('[data-action="delete"]').addEventListener("click", () => {
+        if (confirm(`Delete instance "${profileDisplayName(profile)}"?`)) deleteProfile(profile.id);
+      });
       list.appendChild(card);
     }
     syncSidebar();
@@ -372,6 +375,9 @@
     }
     await api?.config.set({ profiles: state.config.profiles, selectedProfileId: state.selectedProfileId });
     renderProfiles();
+    await refreshInstalled();
+    renderBuiltinMods();
+    repaintInstalledBadges();
     log("Instance deleted.");
   }
 
@@ -407,8 +413,11 @@
   function populateVersionSelect(loader, selected) {
     const sel = $("p-version");
     if (!sel) return;
-    const versions = versionsForLoader(loader);
-    const pick = versions.includes(selected) ? selected : versions[0];
+    const versions = versionsForLoader(loader).slice();
+    const pick = selected || versions[0];
+    // A profile can point at a version outside the curated catalog. Never
+    // rewrite it just because the user opened the editor and renamed something.
+    if (pick && !versions.includes(pick)) versions.unshift(pick);
     sel.innerHTML = buildVersionOptions(versions, pick);
     const note = $("p-version-note");
     if (note) note.textContent = `${versions.length} supported versions for ${loader}.`;
@@ -500,6 +509,7 @@
     $("p-icon").value = editProfile?.icon || "";
     populateVersionSelect($("p-type").value, editProfile?.version || "1.20.4");
     $("modal").classList.remove("hidden");
+    setTimeout(() => $("p-name")?.focus(), 30);
   }
 
   function closeModal() {
@@ -537,10 +547,17 @@
     }
   }
 
+  function joinPath(base, ...parts) {
+    const sep = base.includes("\\") ? "\\" : "/";
+    return [String(base).replace(/[\\/]+$/, ""), ...parts.map((p) => String(p).replace(/^[\\/]+|[\\/]+$/g, ""))]
+      .filter(Boolean)
+      .join(sep);
+  }
+
   async function openInstanceFolder(subdir = "") {
     const p = getSelectedProfile();
     if (!p?.gameDir) return;
-    const target = subdir ? `${p.gameDir}\\${subdir}` : p.gameDir;
+    const target = subdir ? joinPath(p.gameDir, subdir) : p.gameDir;
     if (api?.files?.ensureDir) await api.files.ensureDir(target);
     if (api?.shell?.openPath) {
       const res = await api.shell.openPath(target);
@@ -556,8 +573,12 @@
       list.innerHTML = `<div class="instance-empty">No instance folder available.</div>`;
       return;
     }
-    const modsDir = `${p.gameDir}\\mods`;
+    const modsDir = joinPath(p.gameDir, "mods");
     const res = await api.files.listDir(modsDir);
+    if (!res?.ok) {
+      list.innerHTML = `<div class="instance-empty">Could not read the mods folder: ${escapeHtml(res?.message || "unknown error")}</div>`;
+      return;
+    }
     const items = (res?.items || []).filter((x) => !x.isDir && /\.(jar|jar\.disabled)$/i.test(x.name));
     if (!items.length) {
       list.innerHTML = `<div class="instance-empty">No mods installed yet. Use "Find Mods" to add some.</div>`;
@@ -604,6 +625,7 @@
     $("inst-sub").textContent = `${profileTypeLabel(p.type)} • ${p.version}`;
     $("instance-modal").classList.remove("hidden");
     await refreshInstanceMods();
+    setTimeout(() => $("inst-close")?.focus(), 30);
   }
 
   function closeInstanceModal() {
@@ -628,6 +650,10 @@
       await api?.config.set({ profiles: state.config.profiles });
       closeModal();
       renderProfiles();
+      await refreshInstalled();
+      renderBuiltinMods();
+      repaintInstalledBadges();
+      refreshInstanceMods().catch(() => {});
       log(`Instance updated: ${name}`);
       return;
     }
@@ -638,7 +664,7 @@
     let id = baseSlug;
     let suffix = 2;
     while (taken.has(id.toLowerCase())) id = `${baseSlug}-${suffix++}`;
-    const gameDir = `${baseDir}\\${id}`;
+    const gameDir = joinPath(baseDir, id);
     const profile = { id, name, version, type, modloader: type === "vanilla" ? "none" : type, icon, gameDir };
     state.config.profiles.push(profile);
     state.config.selectedProfileId = id;
@@ -646,6 +672,10 @@
     await api?.config.set({ profiles: state.config.profiles, selectedProfileId: id, instancesDir: state.config.instancesDir });
     closeModal();
     renderProfiles();
+    await refreshInstalled();
+    renderBuiltinMods();
+    repaintInstalledBadges();
+    refreshInstanceMods().catch(() => {});
     log(`Instance added: ${name} (${version}, ${type})`);
   }
 
@@ -681,10 +711,11 @@
 
   async function saveSettings() {
     const maxGb = Math.max(2, Math.min(16, parseRamGb($("set-maxram").value, 4)));
+    const gameDir = $("set-gamedir").value.trim();
     const patch = {
       username: $("set-username").value.trim() || "Femboy",
       javaPath: $("set-java").value.trim() || "java",
-      gameDir: $("set-gamedir").value.trim(),
+      gameDir,
       minRam: maxGb <= 2 ? "1G" : "2G",
       maxRam: `${maxGb}G`,
       windowWidth: Number($("set-width").value) || 1280,
@@ -692,18 +723,33 @@
       closeOnLaunch: $("set-close").checked,
       theme: state.theme || DEFAULT_THEME
     };
-    state.config = await api.config.set(patch);
-    syncSidebar();
-    log("Settings saved.");
+    if (gameDir) patch.instancesDir = joinPath(gameDir, "FemboyClient-Instances");
+    if (!api?.config?.set) {
+      log("Settings are read-only in this preview.");
+      return;
+    }
+    try {
+      state.config = await api.config.set(patch);
+      syncSidebar();
+      log("Settings saved.");
+    } catch (err) {
+      log(`Could not save settings: ${err?.message || String(err)}`);
+      toast(`Settings not saved: ${err?.message || String(err)}`, "error", 7000);
+    }
   }
 
   async function resetSettings() {
-    state.config = await api.config.reset();
-    state.selectedProfileId = state.config.selectedProfileId;
-    applyTheme(state.config.theme || DEFAULT_THEME);
-    fillSettings();
-    renderProfiles();
-    log("Settings reset to defaults.");
+    if (!api?.config?.reset) return;
+    try {
+      state.config = await api.config.reset();
+      state.selectedProfileId = state.config.selectedProfileId;
+      applyTheme(state.config.theme || DEFAULT_THEME);
+      fillSettings();
+      renderProfiles();
+      log("Settings reset to defaults.");
+    } catch (err) {
+      log(`Could not reset settings: ${err?.message || String(err)}`);
+    }
   }
 
   async function refreshAccount() {
@@ -784,8 +830,12 @@
     if (next) next.disabled = !hasMore;
   }
 
+  let modsSeq = 0;
+  let packsSeq = 0;
+
   async function searchMods(resetPage = false) {
     if (resetPage) state.modsPage = 0;
+    const seq = ++modsSeq;
     const query = $("mods-query").value.trim();
     const loader = $("mods-loader").value;
     const version = $("mods-version").value.trim();
@@ -795,6 +845,7 @@
     try {
       const offset = state.modsPage * PAGE_SIZE;
       const data = await api.mods.search({ query, loader, version, limit: PAGE_SIZE, offset, index: query ? "relevance" : "downloads" });
+      if (seq !== modsSeq) return;
       const hits = data?.hits || [];
       state.modsTotal = typeof data?.total_hits === "number" ? data.total_hits : null;
       if (!hits.length) {
@@ -853,6 +904,7 @@
       const next = $("mods-next");
       if (next && hits.length < PAGE_SIZE) next.disabled = true;
     } catch (err) {
+      if (seq !== modsSeq) return;
       results.innerHTML = `<div class="muted">Search failed: ${escapeHtml(err.message || String(err))}</div>`;
       const next = $("mods-next"); if (next) next.disabled = true;
     }
@@ -926,6 +978,9 @@
       const row = active.row;
       const delay = result === "error" ? 9000 : 4200;
       setTimeout(() => {
+        // A reinstall may have reused this row within the delay; only hide it
+        // when no newer install owns the project id.
+        if (state.downloads[projectId] && state.downloads[projectId] !== active) return;
         if (state.downloads[projectId] === active) return;
         row.hidden = true;
       }, delay);
@@ -938,11 +993,11 @@
     if (!profile) {
       toast("Select an instance first, then install.", "error", 6000);
       log("Select an instance first.");
-      return;
+      return false;
     }
     if (!api?.mods?.install) {
       toast("The mod installer is unavailable in this build.", "error", 6000);
-      return;
+      return false;
     }
 
     const name = mod.title || mod.slug || "mod";
@@ -985,6 +1040,8 @@
       setStatus(`installed ${name}.`);
       toast(`Installed ${name} \u2014 ${res.fileName}`, "success", 6000);
       refreshInstanceMods().catch(() => {});
+      paintBuiltinBadges();
+      return true;
     } catch (err) {
       const message = err?.message || String(err);
       endInstallUi(mod.project_id, "error", "failed");
@@ -999,11 +1056,13 @@
       log(`Install failed (${name}): ${message}`);
       setStatus(`failed to install ${name}.`);
       toast(`Couldn't install ${name}: ${message}`, "error", 9000);
+      return false;
     }
   }
 
   async function searchPacks(resetPage = false) {
     if (resetPage) state.packsPage = 0;
+    const seq = ++packsSeq;
     const query = $("packs-query").value.trim();
     const loader = $("packs-loader").value;
     const version = $("packs-version").value.trim();
@@ -1013,6 +1072,7 @@
     try {
       const offset = state.packsPage * PAGE_SIZE;
       const data = await api.mods.searchPacks({ query, loader, version, limit: PAGE_SIZE, offset, index: query ? "relevance" : "downloads" });
+      if (seq !== packsSeq) return;
       const hits = data?.hits || [];
       state.packsTotal = typeof data?.total_hits === "number" ? data.total_hits : null;
       if (!hits.length) {
@@ -1064,6 +1124,7 @@
       const next = $("packs-next");
       if (next && hits.length < PAGE_SIZE) next.disabled = true;
     } catch (err) {
+      if (seq !== packsSeq) return;
       results.innerHTML = `<div class="muted">Search failed: ${escapeHtml(err.message || String(err))}</div>`;
       const next = $("packs-next"); if (next) next.disabled = true;
     }
@@ -1091,6 +1152,7 @@
   ];
 
   async function resolveProjectBySlug(slug) {
+    if (!api?.mods?.search) throw new Error("Modrinth search is unavailable in this build.");
     if (api?.mods?.project) {
       try { return await api.mods.project({ projectId: slug }); } catch (_e) {}
     }
@@ -1216,6 +1278,20 @@
     modsEl.querySelectorAll("[data-builtin-open]").forEach((btn) => {
       btn.addEventListener("click", () => api?.shell?.openExternal(`https://modrinth.com/mod/${btn.getAttribute("data-builtin-open")}`));
     });
+    paintBuiltinBadges();
+  }
+
+  function paintBuiltinBadges() {
+    const entries = Object.values(state.installed || {});
+    document.querySelectorAll("[data-builtin-install]").forEach((btn) => {
+      const slug = String(btn.getAttribute("data-builtin-install") || "").toLowerCase();
+      const hit = entries.find((entry) => String(entry?.slug || "").toLowerCase() === slug);
+      if (!hit) return;
+      btn.disabled = false;
+      btn.classList.remove("is-busy", "is-failed");
+      btn.classList.add("is-installed");
+      btn.textContent = "Installed";
+    });
   }
 
   async function installBuiltinMod(slug, btn) {
@@ -1242,7 +1318,11 @@
       if (status && state.installed[projectId]) {
         status.textContent = "Installed";
         status.className = "builtin-status installed";
+      } else if (status) {
+        status.textContent = "Failed";
+        status.className = "builtin-status";
       }
+      return Boolean(state.installed?.[projectId]);
     } catch (err) {
       if (btn) {
         btn.disabled = false;
@@ -1253,6 +1333,7 @@
       if (status) { status.textContent = "Not found"; status.className = "builtin-status"; }
       log(`Built-in install failed (${slug}): ${err.message || String(err)}`);
       toast(`Couldn't install ${slug}: ${err.message || String(err)}`, "error", 9000);
+      return false;
     }
   }
 
@@ -1262,11 +1343,14 @@
     if (!pack || !profile) { log("Select an instance first."); return; }
     if (btn) { btn.disabled = true; btn.textContent = "Installing..."; }
     log(`Installing ${pack.name} (${pack.slugs.length} mods)...`);
+    let failed = 0;
     for (const slug of pack.slugs) {
       const modBtn = document.querySelector(`[data-builtin-install="${CSS.escape(slug)}"]`);
-      await installBuiltinMod(slug, modBtn);
+      const ok = await installBuiltinMod(slug, modBtn);
+      if (ok === false) failed++;
     }
-    log(`${pack.name} finished.`);
+    log(failed ? `${pack.name} finished with ${failed} failed mod(s).` : `${pack.name} finished.`);
+    toast(failed ? `${pack.name}: ${failed} mod(s) failed` : `${pack.name} installed`, failed ? "error" : "success", 6000);
     if (btn) { btn.disabled = false; btn.textContent = "Install Pack"; }
   }
 
@@ -1275,6 +1359,10 @@
     if (!profile) {
       toast("Select an instance first, then install a modpack.", "error", 6000);
       log("Select an instance first.");
+      return;
+    }
+    if (!api?.mods?.installPack) {
+      toast("The modpack installer is unavailable in this build.", "error", 6000);
       return;
     }
     const name = pack.title || pack.slug || "modpack";
@@ -1357,10 +1445,27 @@
     // Instance modal
     $("inst-close").addEventListener("click", closeInstanceModal);
     $("inst-select").addEventListener("click", closeInstanceModal);
+    $("instance-modal").addEventListener("mousedown", (e) => {
+      if (e.target.id === "instance-modal") closeInstanceModal();
+    });
+    $("modal").addEventListener("mousedown", (e) => {
+      if (e.target.id === "modal") closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!$("modal")?.classList.contains("hidden")) { closeModal(); return; }
+      if (!$("instance-modal")?.classList.contains("hidden")) closeInstanceModal();
+    });
+    $("account-pill")?.addEventListener("click", () => switchTab("settings"));
+    $("account-pill")?.setAttribute("role", "button");
+    $("account-pill")?.setAttribute("tabindex", "0");
+    $("account-pill")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); switchTab("settings"); }
+    });
 
     // Quick menu (Home)
     const qmNeedProfile = () => { const p=getSelectedProfile(); if(!p) log("Select an instance first."); return p; };
-    $("qm-edit-instance")?.addEventListener("click", () => { const p = qmNeedProfile(); if (p) openInstanceModal(p); });
+    $("qm-edit-instance")?.addEventListener("click", () => { const p = qmNeedProfile(); if (p) openInstanceModal(p.id); });
     $("qm-find-mods")?.addEventListener("click", () => {
       const p = qmNeedProfile(); if (!p) return;
       switchTab("mods"); switchModSubtab("mods");
@@ -1431,9 +1536,11 @@
       if (p) $("set-gamedir").value = p;
     });
     $("btn-open-game-dir").addEventListener("click", async () => {
-      if (!state.config?.gameDir) return;
-      if (api.shell.openPath) {
-        const res = await api.shell.openPath(state.config.gameDir);
+      const active = getSelectedProfile();
+      const dir = active?.gameDir || state.config?.gameDir;
+      if (!dir) return;
+      if (api?.shell?.openPath) {
+        const res = await api.shell.openPath(dir);
         if (!res?.ok) log(`Could not open game dir: ${res?.message || "unknown error"}`);
       } else {
         await api.shell.openExternal(`file:///${state.config.gameDir.replace(/\\/g, "/")}`);

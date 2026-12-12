@@ -1,4 +1,5 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { app } = require("electron");
 
@@ -64,8 +65,16 @@ function defaultProfiles() {
   ];
 }
 
+function defaultMinecraftDir() {
+  if (process.platform === "win32") return path.join(app.getPath("appData"), ".minecraft");
+  // macOS: ~/Library/Application Support/minecraft (no dot)
+  // Linux:   ~/.minecraft (no dot)
+  if (process.platform === "darwin") return path.join(app.getPath("appData"), "minecraft");
+  return path.join(os.homedir(), ".minecraft");
+}
+
 function defaultConfig() {
-  const mcDir = path.join(app.getPath("appData"), ".minecraft");
+  const mcDir = defaultMinecraftDir();
   return {
     gameDir: mcDir, // legacy/default base
     instancesDir: instancesRoot(),
@@ -133,32 +142,76 @@ function migrateConfig(cfg) {
   return cfg;
 }
 
+function readConfigFile(file) {
+  const raw = fs.readFileSync(file, "utf-8");
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Config root is not an object.");
+  }
+  return parsed;
+}
+
 function loadConfig() {
-  try {
-    const p = configPath();
-    if (!fs.existsSync(p)) {
-      const cfg = migrateConfig(defaultConfig());
-      saveConfig(cfg);
-      return cfg;
-    }
-    const raw = fs.readFileSync(p, "utf-8");
-    const parsed = JSON.parse(raw);
-    const merged = { ...defaultConfig(), ...parsed };
-    const cfg = migrateConfig(merged);
-    saveConfig(cfg);
-    return cfg;
-  } catch (_err) {
+  const p = configPath();
+  if (!fs.existsSync(p)) {
     const cfg = migrateConfig(defaultConfig());
     saveConfig(cfg);
     return cfg;
   }
+
+  let parsed = null;
+  let usedBackup = false;
+  try {
+    parsed = readConfigFile(p);
+  } catch (err) {
+    // A crash mid-write or a hand-edit can corrupt config.json. Keep the
+    // broken file for inspection and fall back to the last good write instead
+    // of silently wiping profiles and the stored account.
+    try {
+      fs.copyFileSync(p, `${p}.corrupt-${Date.now()}.json`);
+    } catch (_e) {}
+    try {
+      if (fs.existsSync(`${p}.bak`)) {
+        parsed = readConfigFile(`${p}.bak`);
+        usedBackup = true;
+      }
+    } catch (_e) {}
+    if (!parsed) {
+      const cfg = migrateConfig(defaultConfig());
+      saveConfig(cfg);
+      return cfg;
+    }
+  }
+
+  const merged = { ...defaultConfig(), ...parsed };
+  const cfg = migrateConfig(merged);
+  const changed = usedBackup || JSON.stringify(cfg) !== JSON.stringify(parsed);
+  if (changed) saveConfig(cfg);
+  return cfg;
 }
 
 function saveConfig(cfg) {
   const p = configPath();
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, JSON.stringify(cfg, null, 2), "utf-8");
+  const dir = path.dirname(p);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const json = JSON.stringify(cfg, null, 2);
+  const tmp = path.join(dir, `.config-${process.pid}-${Date.now()}.tmp`);
+  fs.writeFileSync(tmp, json, "utf-8");
+
+  try {
+    if (fs.existsSync(p)) fs.copyFileSync(p, `${p}.bak`);
+  } catch (_e) {
+    // A failed backup must not block the real write.
+  }
+
+  try {
+    fs.renameSync(tmp, p);
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }); } catch (_e) {}
+    throw err;
+  }
 }
 
-module.exports = { loadConfig, saveConfig, defaultConfig, configPath, instancesRoot };
+module.exports = { loadConfig, saveConfig, defaultConfig, configPath, instancesRoot, defaultMinecraftDir };
 

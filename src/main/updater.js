@@ -36,19 +36,22 @@ function setupAutoUpdater(send) {
     forward(status, extra);
   };
 
-  autoUpdater.on("checking-for-update", () => emit("checking"));
-  autoUpdater.on("update-available", (info) => emit("available", { version: info?.version || null }));
-  autoUpdater.on("update-not-available", () => emit("up-to-date"));
-  autoUpdater.on("download-progress", (p) => emit("downloading", {
-    percent: Math.round(p?.percent || 0),
-    transferred: p?.transferred || 0,
-    total: p?.total || 0
-  }));
-  autoUpdater.on("update-downloaded", (info) => {
-    downloadedVersion = info?.version || null;
-    emit("downloaded", { version: downloadedVersion });
-  });
-  autoUpdater.on("error", (err) => emit("error", { message: err?.message || String(err) }));
+  const listeners = {
+    "checking-for-update": () => emit("checking"),
+    "update-available": (info) => emit("available", { version: info?.version || null }),
+    "update-not-available": () => emit("up-to-date"),
+    "download-progress": (p) => emit("downloading", {
+      percent: Math.round(p?.percent || 0),
+      transferred: p?.transferred || 0,
+      total: p?.total || 0
+    }),
+    "update-downloaded": (info) => {
+      downloadedVersion = info?.version || null;
+      emit("downloaded", { version: downloadedVersion });
+    },
+    "error": (err) => emit("error", { message: err?.message || String(err) })
+  };
+  for (const [event, handler] of Object.entries(listeners)) autoUpdater.on(event, handler);
 
   const disabledReason = !app.isPackaged
     ? "dev build"
@@ -130,6 +133,9 @@ function setupAutoUpdater(send) {
       if (timer) clearInterval(timer);
       startupTimer = null;
       timer = null;
+      for (const [event, handler] of Object.entries(listeners)) {
+        autoUpdater.removeListener(event, handler);
+      }
     }
   };
 }

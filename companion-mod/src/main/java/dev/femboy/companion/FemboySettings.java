@@ -142,9 +142,9 @@ public final class FemboySettings {
                 .add(slider("crosshair", "size", "Size", 2, 12, 1, "px", "5"))
                 .add(slider("crosshair", "gap", "Gap", 0, 10, 1, "px", "3"))
                 .add(toggle("crosshair", "dot", "Center dot", true));
-        m("hitbox", "Hitbox", "Bracket around the entity you are looking at.", CAT_COMBAT, false)
+        m("hitbox", "Hitbox", "Box around the entity you are looking at.", CAT_COMBAT, false)
                 .add(slider("hitbox", "range", "Range", 8, 64, 1, "m", "24"))
-                .add(toggle("hitbox", "target", "Target only", true));
+                .add(toggle("hitbox", "all", "All entities", false));
         m("hitcolor", "Hit Color", "Colour of hit sparks and the hit marker.", CAT_COMBAT, false)
                 .add(choice("hitcolor", "colour", "Colour", "theme", "pink", "red", "orange", "yellow", "green", "cyan", "violet"));
         m("reach", "Reach Display", "Distance of your most recent hit.", CAT_COMBAT, false)
@@ -176,8 +176,7 @@ public final class FemboySettings {
         m("memory", "Memory Usage", "Used Java heap.", CAT_HUD, false)
                 .add(toggle("memory", "max", "Show total", true));
         m("scoreboard", "Scoreboard", "Compact, themed scoreboard.", CAT_HUD, false)
-                .add(slider("scoreboard", "lines", "Max lines", 3, 15, 1, "", "8"))
-                .add(toggle("scoreboard", "hidevanilla", "Hide vanilla", true));
+                .add(slider("scoreboard", "lines", "Max lines", 3, 15, 1, "", "8"));
         m("bossbar", "Boss Bar", "Themed boss bar frame.", CAT_HUD, false)
                 .add(toggle("bossbar", "numbers", "Show health", true));
         m("keystrokes", "Keystrokes", "On-screen WASD and mouse buttons.", CAT_HUD, true)
@@ -188,20 +187,20 @@ public final class FemboySettings {
         m("clock", "Clock", "In-game time of day.", CAT_HUD, false)
                 .add(choice("clock", "format", "Format", "24h", "24h", "12h"));
         m("daycount", "Day Counter", "Days elapsed in this world.", CAT_HUD, false);
-        m("playtime", "Playtime", "Time spent in this session.", CAT_HUD, false)
+        m("playtime", "Playtime", "Time in this world, saved between sessions.", CAT_HUD, false)
                 .add(toggle("playtime", "seconds", "Show seconds", true));
-        m("stopwatch", "Stopwatch", "Manual stopwatch.", CAT_HUD, false)
-                .add(toggle("stopwatch", "autostart", "Auto start", false));
+        m("stopwatch", "Stopwatch", "Manual stopwatch with start / stop / reset.", CAT_HUD, false)
+                .add(toggle("stopwatch", "autostart", "Auto start", false))
+                .add(action("stopwatch", "start", "Start"))
+                .add(action("stopwatch", "stop", "Stop"))
+                .add(action("stopwatch", "reset", "Reset"));
         m("server", "Server Address", "Address of the current server.", CAT_HUD, false)
                 .add(toggle("server", "port", "Show port", false));
         m("tabeditor", "Tab Editor", "Compact player list with ping.", CAT_HUD, false)
                 .add(slider("tabeditor", "rows", "Max rows", 5, 40, 1, "", "20"))
-                .add(toggle("tabeditor", "always", "Always visible", false))
-                .add(toggle("tabeditor", "hidevanilla", "Hide vanilla", false));
+                .add(toggle("tabeditor", "always", "Always visible", false));
 
         // ---- Visuals ----
-        m("motionblur", "Motion Blur", "Screen distortion strength, nearest vanilla thing to motion blur.", CAT_VISUALS, false)
-                .add(slider("motionblur", "amount", "Amount", 0, 100, 5, "%", "55"));
         m("saturation", "Color Saturation", "Client-side colour tint over the whole frame.", CAT_VISUALS, false)
                 .add(slider("saturation", "strength", "Strength", 0, 80, 5, "%", "30"));
         m("lighting", "Lighting", "Smooth lighting and entity light.", CAT_VISUALS, false)
@@ -216,9 +215,8 @@ public final class FemboySettings {
                 .add(slider("time", "ticks", "Custom ticks", 0, 23999, 500, "", "6000"));
         m("hurtcam", "Hurt Cam", "Strength of the damage camera tilt.", CAT_VISUALS, false)
                 .add(slider("hurtcam", "strength", "Strength", 0, 100, 5, "%", "0"));
-        m("blockoutline", "Block Outline", "Outline of the block you are looking at.", CAT_VISUALS, false)
-                .add(choice("blockoutline", "colour", "Colour", "theme", "theme", "pink", "white", "green", "red", "cyan"))
-                .add(toggle("blockoutline", "throw", "Include entities", true));
+        m("blockoutline", "Block Outline", "Accent line under the block you look at.", CAT_VISUALS, false)
+                .add(choice("blockoutline", "colour", "Colour", "theme", "theme", "pink", "white", "green", "red", "cyan"));
         m("2ditems", "2D Items", "Cutout leaves, the flat leaf look.", CAT_VISUALS, false);
         m("3dskins", "3D Skins", "Entity shadows, part of the vanilla skin look.", CAT_VISUALS, false);
         m("itemphysics", "Item Physics", "Turns off view bobbing while the module is on.", CAT_VISUALS, false);
@@ -233,12 +231,14 @@ public final class FemboySettings {
         // ---- Movement ----
         m("togglesprint", "Toggle Sprint", "Keep sprinting while moving forward.", CAT_MOVEMENT, false);
         m("togglesneak", "Toggle Sneak", "Stay sneaking while the module is on.", CAT_MOVEMENT, false);
-        m("snaplook", "Snaplook", "Snap the camera back to your body on release.", CAT_MOVEMENT, false)
+        m("snaplook", "Snaplook", "Turn the camera around while held, snap back on release.", CAT_MOVEMENT, false)
+                .add(slider("snaplook", "turn", "Turn", 90, 180, 45, "\u00B0", "180"))
                 .add(choice("snaplook", "mode", "Mode", "hold", "hold", "toggle"));
         m("fov", "FOV Changer", "Lock a custom field of view.", CAT_MOVEMENT, false)
                 .add(slider("fov", "value", "FOV", 30, 140, 1, "", "90"));
-        m("waypoints", "Waypoints", "Beacon beams at saved positions.", CAT_MOVEMENT, false)
-                .add(slider("waypoints", "range", "Range", 64, 1024, 32, "m", "256"));
+        m("waypoints", "Waypoints", "On-screen markers for saved positions.", CAT_MOVEMENT, false)
+                .add(slider("waypoints", "range", "Range", 64, 1024, 32, "m", "256"))
+                .add(action("waypoints", "clear", "Clear all"));
 
         // ---- Other ----
         m("nickhider", "Nick Hider", "Replaces your own name in chat and the tab list.", CAT_OTHER, false)
@@ -280,6 +280,36 @@ public final class FemboySettings {
     private static boolean stopwatchRunning = false;
     private static long stopwatchStartedAt = 0L;
     private static long stopwatchAccumulatedMs = 0L;
+
+    private static int hudInfoX = 0;
+    private static int hudInfoY = 0;
+    private static int hudCardsX = 0;
+    private static int hudCardsY = 0;
+
+    public static int hudInfoX() { return hudInfoX; }
+    public static int hudInfoY() { return hudInfoY; }
+    public static int hudCardsX() { return hudCardsX; }
+    public static int hudCardsY() { return hudCardsY; }
+
+    public static void setHudOffsets(int infoX, int infoY, int cardsX, int cardsY) {
+        hudInfoX = clamp(infoX, -400, 400);
+        hudInfoY = clamp(infoY, -400, 400);
+        hudCardsX = clamp(cardsX, -400, 400);
+        hudCardsY = clamp(cardsY, -400, 400);
+        save();
+    }
+
+    public static void resetHudOffsets() {
+        hudInfoX = 0;
+        hudInfoY = 0;
+        hudCardsX = 0;
+        hudCardsY = 0;
+        save();
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
 
     private static final List<String> CHAT = new ArrayList<>();
     private static final List<String> SCREENSHOTS = new ArrayList<>();
@@ -387,9 +417,23 @@ public final class FemboySettings {
         if (module == null) return;
         Opt opt = module.opt(key);
         if (opt == null) return;
+        if (opt.type == Type.ACTION) {
+            runAction(id, key);
+            return;
+        }
         opt.value = value;
         FemboyOptions.onOption(id, key, client);
         requestSave();
+    }
+
+    private static void runAction(String module, String key) {
+        switch (module + "." + key) {
+            case "stopwatch.start" -> startStopwatch();
+            case "stopwatch.stop" -> stopStopwatch();
+            case "stopwatch.reset" -> resetStopwatch();
+            case "waypoints.clear" -> clearWaypoints();
+            default -> { }
+        }
     }
 
     private static long saveAt = 0L;
@@ -597,6 +641,20 @@ public final class FemboySettings {
         save();
     }
 
+    public static void startStopwatch() {
+        if (stopwatchRunning) return;
+        stopwatchStartedAt = System.currentTimeMillis();
+        stopwatchRunning = true;
+        save();
+    }
+
+    public static void stopStopwatch() {
+        if (!stopwatchRunning) return;
+        stopwatchAccumulatedMs = stopwatchMs();
+        stopwatchRunning = false;
+        save();
+    }
+
     public static void resetStopwatch() {
         stopwatchRunning = false;
         stopwatchAccumulatedMs = 0L;
@@ -662,6 +720,10 @@ public final class FemboySettings {
             FemboyTheme.set(themeId);
 
             stopwatchAccumulatedMs = parseLong(props.getProperty("stopwatch.ms"), 0L);
+            hudInfoX = parseInt(props.getProperty("hud.info.x"), 0);
+            hudInfoY = parseInt(props.getProperty("hud.info.y"), 0);
+            hudCardsX = parseInt(props.getProperty("hud.cards.x"), 0);
+            hudCardsY = parseInt(props.getProperty("hud.cards.y"), 0);
             if (optBool("stopwatch", "autostart") && !stopwatchRunning) {
                 stopwatchStartedAt = System.currentTimeMillis();
                 stopwatchRunning = true;
@@ -695,6 +757,10 @@ public final class FemboySettings {
             props.setProperty("menu.pause", Boolean.toString(pauseInMenu));
             props.setProperty("ui.theme", FemboyTheme.currentId());
             props.setProperty("stopwatch.ms", Long.toString(stopwatchAccumulatedMs));
+            props.setProperty("hud.info.x", Integer.toString(hudInfoX));
+            props.setProperty("hud.info.y", Integer.toString(hudInfoY));
+            props.setProperty("hud.cards.x", Integer.toString(hudCardsX));
+            props.setProperty("hud.cards.y", Integer.toString(hudCardsY));
 
             props.setProperty("waypoints.count", Integer.toString(WAYPOINTS.size()));
             for (int i = 0; i < WAYPOINTS.size(); i++) {

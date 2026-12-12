@@ -345,7 +345,12 @@ public class FemboyMenuScreen extends Screen {
         }).dimensions(waypointX, rowOne, waypointWidth, 18).build();
         addPaint(waypoint, waypointX, rowOne, waypointWidth, 18, false, false);
 
-        int half = (width - GAP) / 2;
+        int third = (width - GAP * 2) / 3;
+        ButtonWidget hud = ButtonWidget.builder(Text.literal("HUD Layout"), b ->
+                MinecraftClient.getInstance().setScreen(new FemboyHudEditorScreen(this))
+        ).dimensions(left, rowTwo, third, 18).build();
+        addPaint(hud, left, rowTwo, third, 18, false, false);
+
         ButtonWidget mods = ButtonWidget.builder(Text.literal("Mods Folder"), b -> {
             try {
                 java.io.File folder = new java.io.File(MinecraftClient.getInstance().runDirectory, "mods");
@@ -353,12 +358,12 @@ public class FemboyMenuScreen extends Screen {
                 Util.getOperatingSystem().open(folder.toURI());
             } catch (Throwable ignored) {
             }
-        }).dimensions(left, rowTwo, half, 18).build();
-        addPaint(mods, left, rowTwo, half, 18, false, false);
+        }).dimensions(left + third + GAP, rowTwo, third, 18).build();
+        addPaint(mods, left + third + GAP, rowTwo, third, 18, false, false);
 
         ButtonWidget close = ButtonWidget.builder(Text.literal("Close"), b -> close())
-                .dimensions(left + half + GAP, rowTwo, width - half - GAP, 18).build();
-        addPaint(close, left + half + GAP, rowTwo, width - half - GAP, 18, false, false);
+                .dimensions(left + (third + GAP) * 2, rowTwo, width - (third + GAP) * 2, 18).build();
+        addPaint(close, left + (third + GAP) * 2, rowTwo, width - (third + GAP) * 2, 18, false, false);
     }
 
     private void addPaint(ButtonWidget widget, int x, int y, int width, int height,

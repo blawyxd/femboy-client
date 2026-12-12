@@ -81,17 +81,21 @@ public final class FemboyDraw {
     }
 
     public static void text(DrawContext ctx, TextRenderer font, String value, int x, int y, int color) {
-        ctx.drawTextWithShadow(font, value, x, y, color);
+        ctx.drawText(font, value, x, y, color, false);
     }
 
     public static void textRight(DrawContext ctx, TextRenderer font, String value, int right, int y,
                                  int color) {
-        ctx.drawTextWithShadow(font, value, right - font.getWidth(value), y, color);
+        ctx.drawText(font, value, right - font.getWidth(value), y, color, false);
     }
 
     public static void textCentered(DrawContext ctx, TextRenderer font, String value, int center, int y,
                                     int color) {
-        ctx.drawTextWithShadow(font, value, center - font.getWidth(value) / 2, y, color);
+        ctx.drawText(font, value, center - font.getWidth(value) / 2, y, color, false);
+    }
+
+    public static void divider(DrawContext ctx, int x, int y, int width, int color) {
+        ctx.fill(x, y, x + width, y + 1, color);
     }
 
     public static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
