@@ -2,6 +2,24 @@
 
 Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 
+## Website + visual parity
+
+### Website (Cloudflare Pages) — `site/`
+- Static, no build step: `index.html`, `styles.css`, `app.js`, `assets/`, `404.html`, `_headers`, `robots.txt`, `sitemap.xml`, `wrangler.jsonc`.
+- Shares the launcher's 16 palettes; chips recolour the page live and persist in `localStorage`.
+- Version and download sizes come from the GitHub releases API; all links/values fall back to the latest release on failure.
+- Verified with the in-app browser: Lighthouse 100 accessibility / 100 best practices / 100 SEO, no console errors, checked at 390 / 768 / 1000 / 1366 px.
+- Deploy: `npx wrangler pages deploy site --project-name femboyclient` (requires `wrangler login` or `CLOUDFLARE_API_TOKEN`). Not yet deployed — auth was expired.
+
+### Companion menu — `FemboyMenuScreen` (0.5.1)
+- Rebuilt to match the website preview: gradient panel + accent hairline, `femboy companion` header with theme chip, 104 px category rail, module rows (status dot, name/description, ON/OFF, chevron), options pane with toggle/slider/choice/text/action, flat footer (Theme, Pause, HUD Layout, Mods, Back, Close).
+- Input stays on invisible `ButtonWidget`s under custom paint; wheel scrolling per column; single-pane fallback below 380 px content width.
+- Footer Pause flips `FemboySettings.pauseInMenu` and saves.
+
+### Launcher typography
+- Bundled Geist / Sora / Geist Mono woff2 in `src/renderer/assets/fonts` (offline, no CDN).
+- `styles.css` parity block: Sora display headings, Geist body, Geist Mono micro-labels, accent gradient hairline under the titlebar.
+
 ## Release state
 
 - Latest published build: `v0.1.27`

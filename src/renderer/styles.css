@@ -998,3 +998,45 @@ img, svg { display: block; }
 }
 .theme-option-name { font-size: 13px; font-weight: 600; color: var(--text-strong); }
 .theme-option .theme-swatches { margin-left: auto; }
+
+/* ============================================================
+   Design parity with the website: bundled Geist/Sora, mono
+   micro-labels, gradient hairline under the titlebar.
+   ============================================================ */
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400; font-display: swap; src: url("./assets/fonts/geist-400.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 500; font-display: swap; src: url("./assets/fonts/geist-500.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 600; font-display: swap; src: url("./assets/fonts/geist-600.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 600; font-display: swap; src: url("./assets/fonts/sora-600.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 700; font-display: swap; src: url("./assets/fonts/sora-700.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-style: normal; font-weight: 800; font-display: swap; src: url("./assets/fonts/sora-800.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("./assets/fonts/geist-mono-400.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("./assets/fonts/geist-mono-500.woff2") format("woff2"); }
+
+html, body {
+  font-family: "Geist", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+  letter-spacing: -0.004em;
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+.hero h1, .display, .page-title, .modal-title {
+  font-family: "Sora", "Geist", system-ui, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.titlebar { position: relative; }
+.titlebar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .55), rgba(var(--accent2-rgb, 182, 146, 230), .55), transparent);
+  opacity: .8;
+  pointer-events: none;
+}
+
+.tiny, .sidebar-card-title, .eyebrow, .label, .stat-label, .field-label {
+  font-family: "Geist Mono", "Cascadia Mono", ui-monospace, monospace;
+  letter-spacing: .06em;
+}
+
+.btn, .nav-btn, .primary-btn, .ghost-btn, .theme-option-name { letter-spacing: -0.01em; }

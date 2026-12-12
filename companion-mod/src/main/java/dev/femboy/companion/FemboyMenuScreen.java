@@ -11,14 +11,20 @@ import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
+/**
+ * The companion menu. Layout mirrors the website's in-game preview:
+ * header with theme chip, category rail, module list with status dots,
+ * a dedicated options pane, and a single flat footer.
+ */
 public class FemboyMenuScreen extends Screen {
-    private static final int HEADER = 44;
-    private static final int FOOTER = 50;
-    private static final int SIDEBAR = 96;
-    private static final int ROW = 20;
-    private static final int GAP = 3;
-    private static final int PAD = 10;
+    private static final int HEADER = 38;
+    private static final int SIDEBAR = 104;
+    private static final int ROW = 26;
+    private static final int GAP = 4;
+    private static final int PAD = 12;
+    private static final int TAB = 22;
 
     private final Screen parent;
 
@@ -26,6 +32,7 @@ public class FemboyMenuScreen extends Screen {
     private int panelTop;
     private int panelWidth;
     private int panelHeight;
+    private int footerHeight;
 
     private int contentLeft;
     private int contentRight;
@@ -39,6 +46,7 @@ public class FemboyMenuScreen extends Screen {
     private int optionsX;
     private int optionsWidth;
     private int optionsTop;
+    private int optionsRowsTop;
     private boolean twoPane;
 
     private int listScroll;
@@ -52,11 +60,32 @@ public class FemboyMenuScreen extends Screen {
 
     private final List<Paint> paints = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
+    private final List<Box> boxes = new ArrayList<>();
+
+    private static final class Box {
+        final int x;
+        final int y;
+        final int width;
+        final int height;
+        final int fill;
+        final int outline;
+
+        Box(int x, int y, int width, int height, int fill, int outline) {
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+            this.fill = fill;
+            this.outline = outline;
+        }
+    }
 
     public FemboyMenuScreen(Screen parent) {
         super(Text.literal("Femboy Client"));
         this.parent = parent;
     }
+
+    private enum Kind { TAB, MODULE, CHEVRON, TOGGLE, MINUS, PLUS, CHOICE, ACTION, FOOTER, BACK }
 
     private static final class Paint {
         final ButtonWidget widget;
@@ -65,16 +94,21 @@ public class FemboyMenuScreen extends Screen {
         final int width;
         final int height;
         final boolean active;
-        final boolean alignLeft;
+        final Kind kind;
+        final String title;
+        final String subtitle;
 
-        Paint(ButtonWidget widget, int x, int y, int width, int height, boolean active, boolean alignLeft) {
+        Paint(ButtonWidget widget, int x, int y, int width, int height, boolean active,
+              Kind kind, String title, String subtitle) {
             this.widget = widget;
             this.x = x;
             this.y = y;
             this.width = width;
             this.height = height;
             this.active = active;
-            this.alignLeft = alignLeft;
+            this.kind = kind;
+            this.title = title;
+            this.subtitle = subtitle;
         }
     }
 
@@ -98,29 +132,32 @@ public class FemboyMenuScreen extends Screen {
     protected void init() {
         paints.clear();
         labels.clear();
+        boxes.clear();
 
-        int maxWidth = Math.max(220, this.width - 16);
-        int maxHeight = Math.max(180, this.height - 16);
-        panelWidth = Math.min(740, maxWidth);
-        panelHeight = Math.min(470, maxHeight);
+        int maxWidth = Math.max(240, this.width - 16);
+        int maxHeight = Math.max(200, this.height - 16);
+        panelWidth = Math.min(760, maxWidth);
+        panelHeight = Math.min(492, maxHeight);
         panelLeft = (this.width - panelWidth) / 2;
         panelTop = (this.height - panelHeight) / 2;
+        footerHeight = panelWidth >= 560 ? 30 : 54;
 
-        contentLeft = panelLeft + SIDEBAR + 8;
+        contentLeft = panelLeft + SIDEBAR + 10;
         contentRight = panelLeft + panelWidth - PAD;
-        contentTop = panelTop + HEADER + 8;
-        contentBottom = panelTop + panelHeight - FOOTER;
-        rowsTop = contentTop + 13;
-        rowsBottom = contentBottom - 2;
+        contentTop = panelTop + HEADER + 10;
+        contentBottom = panelTop + panelHeight - footerHeight;
+        rowsTop = contentTop;
+        rowsBottom = contentBottom - 6;
 
-        int contentWidth = contentRight - contentLeft;
-        twoPane = contentWidth >= 400;
+        int contentWidth = Math.max(80, contentRight - contentLeft);
+        twoPane = contentWidth >= 380;
         listLeft = contentLeft;
-        listWidth = twoPane ? (contentWidth - 10) / 2 : contentWidth;
+        listWidth = twoPane ? Math.round(contentWidth * 0.56F) : contentWidth;
 
         optionsX = twoPane ? listLeft + listWidth + 10 : contentLeft;
         optionsWidth = twoPane ? contentRight - optionsX : contentWidth;
-        optionsTop = twoPane ? rowsTop : contentTop + 22;
+        optionsTop = twoPane ? rowsTop + 34 : contentTop + 26;
+        optionsRowsTop = optionsTop;
 
         if (selected != null && FemboySettings.module(selected) == null) selected = null;
         if (!FemboySettings.categories().contains(category)) category = FemboySettings.CAT_COMBAT;
@@ -134,11 +171,9 @@ public class FemboyMenuScreen extends Screen {
 
     private void buildTabs() {
         List<String> categories = FemboySettings.categories();
-        int x = panelLeft + 6;
-        int width = SIDEBAR - 12;
-        int available = Math.max(1, contentBottom - contentTop);
-        int height = Math.min(ROW, Math.max(12, available / Math.max(1, categories.size()) - GAP));
-        int y = contentTop;
+        int x = panelLeft + 8;
+        int width = SIDEBAR - 16;
+        int y = contentTop + 2;
 
         for (String name : categories) {
             ButtonWidget button = ButtonWidget.builder(Text.literal(name), b -> {
@@ -147,59 +182,60 @@ public class FemboyMenuScreen extends Screen {
                 listScroll = 0;
                 optScroll = 0;
                 dirty = true;
-            }).dimensions(x, y, width, height).build();
-            addPaint(button, x, y, width, height, name.equals(category), false);
-            y += height + GAP;
+            }).dimensions(x, y, width, TAB).build();
+            paints.add(new Paint(button, x, y, width, TAB, name.equals(category),
+                    Kind.TAB, labelFor(name), null));
+            this.addDrawableChild(button);
+            y += TAB + GAP;
         }
+    }
+
+    private static String labelFor(String category) {
+        if (FemboySettings.CAT_HUD.equals(category)) return "HUD";
+        return category;
     }
 
     private void buildModules() {
         if (!twoPane && selected != null) return;
 
         List<FemboySettings.Module> modules = FemboySettings.modulesIn(category);
-        int contentHeight = modules.size() * (ROW + GAP) + 2;
+        int contentHeight = modules.size() * (ROW + 2) + 4;
         listMaxScroll = Math.max(0, contentHeight - (rowsBottom - rowsTop));
         listScroll = Math.max(0, Math.min(listScroll, listMaxScroll));
 
-        labels.add(new Label("\u00A7d\u25B8 " + fit(category, listWidth - 6), listLeft, contentTop,
-                FemboyTheme.accent()));
-
         for (int i = 0; i < modules.size(); i++) {
             FemboySettings.Module module = modules.get(i);
-            int y = rowsTop - listScroll + i * (ROW + GAP);
-            if (y < rowsTop || y + ROW > rowsBottom) continue;
+            int y = rowsTop - listScroll + i * (ROW + 2);
+            if (y < rowsTop - 1 || y + ROW > rowsBottom) continue;
 
-            int toggleWidth = listWidth - 25;
+            int toggleWidth = listWidth - 22;
             ButtonWidget toggle = ButtonWidget.builder(Text.literal(module.name), b -> {
                 FemboySettings.toggle(module.id, MinecraftClient.getInstance());
                 dirty = true;
             }).dimensions(listLeft, y, toggleWidth, ROW).build();
             toggle.setTooltip(Tooltip.of(Text.literal(module.description)));
-            addPaint(toggle, listLeft, y, toggleWidth, ROW, module.enabled, true);
+            paints.add(new Paint(toggle, listLeft, y, toggleWidth, ROW, module.enabled,
+                    Kind.MODULE, module.name, module.description));
+            this.addDrawableChild(toggle);
 
-            int gearX = listLeft + toggleWidth + 4;
-            ButtonWidget gear = ButtonWidget.builder(Text.literal(">"), b -> {
+            int chevronX = listLeft + toggleWidth + 3;
+            ButtonWidget chevron = ButtonWidget.builder(Text.literal(">"), b -> {
                 selected = selected != null && selected.equals(module.id) ? null : module.id;
                 optScroll = 0;
                 dirty = true;
-            }).dimensions(gearX, y, 21, ROW).build();
-            addPaint(gear, gearX, y, 21, ROW,
-                    selected != null && selected.equals(module.id), false);
-        }
-
-        if (twoPane && selected != null) {
-            labels.add(new Label("\u00A7d\u203A " + fit(FemboySettings.module(selected).name,
-                    optionsWidth - 8), optionsX, contentTop, FemboyTheme.accent()));
+            }).dimensions(chevronX, y, 19, ROW).build();
+            paints.add(new Paint(chevron, chevronX, y, 19, ROW,
+                    selected != null && selected.equals(module.id), Kind.CHEVRON, ">", null));
+            this.addDrawableChild(chevron);
         }
     }
 
     private void buildOptions() {
         if (selected == null) {
             if (twoPane) {
-                labels.add(new Label("\u00A77Pick a module, then press \u00A7d>", optionsX, rowsTop + 6,
-                        FemboyTheme.muted()));
-                labels.add(new Label("\u00A77to edit every setting it has.", optionsX, rowsTop + 18,
-                        FemboyTheme.muted()));
+                labels.add(new Label("Select a module", optionsX + 14, optionsTop + 30, FemboyTheme.muted()));
+                labels.add(new Label("then press > to edit it", optionsX + 14, optionsTop + 42,
+                        FemboyTheme.withAlpha(FemboyTheme.muted(), 0xB0)));
             }
             return;
         }
@@ -207,197 +243,168 @@ public class FemboyMenuScreen extends Screen {
         FemboySettings.Module module = FemboySettings.module(selected);
         if (module == null) return;
 
-        int top = optionsTop;
-        if (!twoPane) {
-            ButtonWidget back = ButtonWidget.builder(Text.literal("< Modules"), b -> {
+        if (twoPane) {
+            labels.add(new Label(fit(module.name, optionsWidth - 80), optionsX + 12, rowsTop + 6,
+                    FemboyTheme.accent()));
+            labels.add(new Label(fit(module.description, optionsWidth - 24), optionsX + 12, rowsTop + 18,
+                    FemboyTheme.muted()));
+        } else {
+            ButtonWidget back = ButtonWidget.builder(Text.literal("< Back"), b -> {
                 selected = null;
                 optScroll = 0;
                 dirty = true;
-            }).dimensions(contentLeft, contentTop, 80, 16).build();
-            addPaint(back, contentLeft, contentTop, 80, 16, false, false);
+            }).dimensions(contentLeft, contentTop, 52, 18).build();
+            paints.add(new Paint(back, contentLeft, contentTop, 52, 18, false, Kind.BACK, "< Back", null));
+            this.addDrawableChild(back);
+            labels.add(new Label(fit(module.name, contentRight - contentLeft - 62),
+                    contentLeft + 58, contentTop + 5, FemboyTheme.accent()));
         }
 
         List<FemboySettings.Opt> opts = module.opts;
-        int contentHeight = 30 + opts.size() * 26 + 2;
-        optMaxScroll = Math.max(0, contentHeight - (contentBottom - top));
+        int top = optionsRowsTop;
+        optMaxScroll = Math.max(0, opts.size() * 26 + 6 - (contentBottom - top));
         optScroll = Math.max(0, Math.min(optScroll, optMaxScroll));
 
-        int y = top - optScroll;
-
-        if (y + 30 >= top && y <= contentBottom) {
-            labels.add(new Label("\u00A77" + fit(module.description, optionsWidth - 8),
-                    optionsX, y + 3, FemboyTheme.muted()));
+        if (opts.isEmpty()) {
+            labels.add(new Label("No settings. It just works.", optionsX + 12, top + 8, FemboyTheme.muted()));
+            return;
         }
-        y += 30;
 
-        for (FemboySettings.Opt opt : opts) {
-            int rowY = y;
-            y += 26;
-            if (rowY + 22 < top || rowY > contentBottom) continue;
+        int right = optionsX + optionsWidth - 10;
+        for (int i = 0; i < opts.size(); i++) {
+            FemboySettings.Opt opt = opts.get(i);
+            int y = top + i * 26 - optScroll;
+            if (y < top - 1 || y + 24 > contentBottom) continue;
 
-            labels.add(new Label(fit(opt.label, optionsWidth / 2), optionsX + 2, rowY + 7,
+            boxes.add(new Box(optionsX + 6, y, optionsWidth - 12, 24, 0x0AFFFFFF, 0x14FFFFFF));
+            int labelRoom = optionsWidth - 140;
+            labels.add(new Label(fit(opt.label, Math.max(48, labelRoom)), optionsX + 14, y + 8,
                     FemboyTheme.text()));
 
-            int right = optionsX + optionsWidth - 4;
-            switch (opt.type) {
-                case TOGGLE -> {
-                    int width = 48;
-                    int x = right - width;
-                    ButtonWidget toggle = ButtonWidget.builder(
-                            Text.literal(opt.asBool() ? "ON" : "OFF"), b -> {
-                                FemboySettings.setOpt(module.id, opt.key,
-                                        Boolean.toString(!opt.asBool()), MinecraftClient.getInstance());
-                                dirty = true;
-                            }).dimensions(x, rowY + 2, width, 18).build();
-                    addPaint(toggle, x, rowY + 2, width, 18, opt.asBool(), false);
-                }
-                case SLIDER -> {
-                    int plusX = right - 18;
-                    int minusX = plusX - 54 - 18;
-                    ButtonWidget minus = ButtonWidget.builder(Text.literal("-"), b -> {
-                        FemboySettings.bump(module.id, opt.key, -1, MinecraftClient.getInstance());
-                        dirty = true;
-                    }).dimensions(minusX, rowY + 2, 18, 18).build();
-                    addPaint(minus, minusX, rowY + 2, 18, 18, false, false);
-
-                    String value = opt.display();
-                    int valueCenter = minusX + 18 + 27;
-                    labels.add(new Label(value,
-                            valueCenter - this.textRenderer.getWidth(value) / 2, rowY + 7,
-                            FemboyTheme.current().accent2));
-
-                    ButtonWidget plus = ButtonWidget.builder(Text.literal("+"), b -> {
-                        FemboySettings.bump(module.id, opt.key, 1, MinecraftClient.getInstance());
-                        dirty = true;
-                    }).dimensions(plusX, rowY + 2, 18, 18).build();
-                    addPaint(plus, plusX, rowY + 2, 18, 18, false, false);
-                }
-                case CHOICE -> {
-                    int width = Math.min(96, Math.max(64, optionsWidth / 2));
-                    int x = right - width;
-                    ButtonWidget cycle = ButtonWidget.builder(Text.literal(opt.value), b -> {
-                        FemboySettings.bump(module.id, opt.key, 1, MinecraftClient.getInstance());
-                        dirty = true;
-                    }).dimensions(x, rowY + 2, width, 18).build();
-                    addPaint(cycle, x, rowY + 2, width, 18, true, false);
-                }
-                case TEXT -> {
-                    int width = Math.min(132, Math.max(80, optionsWidth / 2));
-                    TextFieldWidget field = new TextFieldWidget(this.textRenderer,
-                            right - width, rowY + 2, width, 18, Text.literal(opt.label));
-                    field.setMaxLength(160);
-                    field.setText(opt.value);
-                    field.setChangedListener(value ->
-                            FemboySettings.setOpt(module.id, opt.key, value,
-                                    MinecraftClient.getInstance()));
-                    this.addDrawableChild(field);
-                }
-                case ACTION -> {
-                    int width = 70;
-                    int x = right - width;
-                    ButtonWidget run = ButtonWidget.builder(Text.literal(opt.label), b -> {
-                        FemboySettings.setOpt(module.id, opt.key, "run",
-                                MinecraftClient.getInstance());
-                        dirty = true;
-                    }).dimensions(x, rowY + 2, width, 18).build();
-                    addPaint(run, x, rowY + 2, width, 18, false, false);
-                }
+            if (opt.type == FemboySettings.Type.TEXT) {
+                int w = Math.min(150, (int) (optionsWidth * 0.5));
+                TextFieldWidget field = new TextFieldWidget(this.textRenderer, right - w, y + 3, w, 18,
+                        Text.literal(opt.label));
+                field.setText(opt.value);
+                field.setMaxLength(48);
+                field.setChangedListener(value -> {
+                    FemboySettings.setOpt(module.id, opt.key, value, MinecraftClient.getInstance());
+                    dirty = true;
+                });
+                boxes.add(new Box(right - w - 2, y + 2, w + 4, 20, 0x66000000, 0x30FFFFFF));
+                this.addDrawableChild(field);
+                continue;
             }
-        }
 
-        if (opts.isEmpty()) {
-            labels.add(new Label("\u00A77No settings. It just works.",
-                    optionsX, y + 6, FemboyTheme.muted()));
+            if (opt.type == FemboySettings.Type.ACTION) {
+                int w = 62;
+                ButtonWidget button = ButtonWidget.builder(Text.literal(opt.label), b -> {
+                    FemboySettings.setOpt(module.id, opt.key, opt.value, MinecraftClient.getInstance());
+                    dirty = true;
+                }).dimensions(right - w, y + 2, w, 20).build();
+                paints.add(new Paint(button, right - w, y + 2, w, 20, false, Kind.ACTION, "Run", null));
+                this.addDrawableChild(button);
+                continue;
+            }
+
+            if (opt.type == FemboySettings.Type.TOGGLE) {
+                int w = 44;
+                ButtonWidget button = ButtonWidget.builder(Text.literal(opt.asBool() ? "ON" : "OFF"), b -> {
+                    FemboySettings.bump(module.id, opt.key, 1, MinecraftClient.getInstance());
+                    dirty = true;
+                }).dimensions(right - w, y + 2, w, 20).build();
+                paints.add(new Paint(button, right - w, y + 2, w, 20, opt.asBool(), Kind.TOGGLE,
+                        opt.asBool() ? "ON" : "OFF", null));
+                this.addDrawableChild(button);
+                continue;
+            }
+
+            String value = opt.display();
+            int valueWidth = this.textRenderer.getWidth(value);
+            int plusX = right - 18;
+            int valueX = plusX - 6 - valueWidth;
+            int minusX = valueX - 22;
+
+            ButtonWidget minus = ButtonWidget.builder(Text.literal("-"), b -> {
+                FemboySettings.bump(module.id, opt.key, -1, MinecraftClient.getInstance());
+                dirty = true;
+            }).dimensions(minusX, y + 3, 16, 18).build();
+            paints.add(new Paint(minus, minusX, y + 3, 16, 18, false, Kind.MINUS, "-", null));
+            this.addDrawableChild(minus);
+
+            ButtonWidget plus = ButtonWidget.builder(Text.literal("+"), b -> {
+                FemboySettings.bump(module.id, opt.key, 1, MinecraftClient.getInstance());
+                dirty = true;
+            }).dimensions(plusX, y + 3, 16, 18).build();
+            paints.add(new Paint(plus, plusX, y + 3, 16, 18, false, Kind.PLUS, "+", null));
+            this.addDrawableChild(plus);
+
+            int valueColor = opt.type == FemboySettings.Type.CHOICE ? FemboyTheme.accent() : FemboyTheme.text();
+            labels.add(new Label(fit(value, Math.max(24, plusX - minusX - 26)), valueX, y + 8, valueColor));
         }
     }
 
     private void buildFooter() {
-        int left = panelLeft + PAD;
-        int width = panelWidth - PAD * 2;
-        int rowOne = panelTop + panelHeight - FOOTER + 2;
-        int rowTwo = panelTop + panelHeight - 24;
+        int rowY = panelTop + panelHeight - footerHeight + 7;
+        int x = panelLeft + PAD;
 
-        int themeWidth = (width - GAP * 2) * 42 / 100;
-        int pauseWidth = (width - GAP * 2) * 30 / 100;
-        int waypointWidth = width - GAP * 2 - themeWidth - pauseWidth;
-
-        ButtonWidget theme = ButtonWidget.builder(
-                Text.literal("Theme: " + FemboyTheme.currentName()), b -> {
+        x = footerItem(x, rowY, "Theme: " + FemboyTheme.currentName().toLowerCase(Locale.ROOT),
+                () -> {
                     FemboyTheme.cycle(1);
-                    FemboySettings.setTheme(MinecraftClient.getInstance(), FemboyTheme.currentId());
                     dirty = true;
-                }).dimensions(left, rowOne, themeWidth, 18).build();
-        addPaint(theme, left, rowOne, themeWidth, 18, true, false);
-
-        ButtonWidget pause = ButtonWidget.builder(
-                Text.literal("Pause: " + (FemboySettings.pauseInMenu ? "ON" : "OFF")), b -> {
+                }, true);
+        x = footerItem(x, rowY, "Pause: " + (FemboySettings.pauseInMenu ? "ON" : "OFF"),
+                () -> {
                     FemboySettings.pauseInMenu = !FemboySettings.pauseInMenu;
                     FemboySettings.save();
                     dirty = true;
-                }).dimensions(left + themeWidth + GAP, rowOne, pauseWidth, 18).build();
-        addPaint(pause, left + themeWidth + GAP, rowOne, pauseWidth, 18,
-                FemboySettings.pauseInMenu, false);
+                }, false);
+        x = footerItem(x, rowY, "HUD Layout",
+                () -> MinecraftClient.getInstance().setScreen(new FemboyHudEditorScreen(this)), false);
 
-        int waypointX = left + themeWidth + pauseWidth + GAP * 2;
-        ButtonWidget waypoint = ButtonWidget.builder(Text.literal("Set Waypoint"), b -> {
-            FemboySettings.addWaypoint(MinecraftClient.getInstance());
-            dirty = true;
-        }).dimensions(waypointX, rowOne, waypointWidth, 18).build();
-        addPaint(waypoint, waypointX, rowOne, waypointWidth, 18, false, false);
+        if (footerHeight > 40) {
+            rowY += 22;
+            x = panelLeft + PAD;
+            x = footerItem(x, rowY, "Mods",
+                    () -> Util.getOperatingSystem().open(new java.io.File(
+                            MinecraftClient.getInstance().runDirectory, "mods")), false);
+            x = footerItem(x, rowY, "Back", this::close, false);
+        }
 
-        int third = (width - GAP * 2) / 3;
-        ButtonWidget hud = ButtonWidget.builder(Text.literal("HUD Layout"), b ->
-                MinecraftClient.getInstance().setScreen(new FemboyHudEditorScreen(this))
-        ).dimensions(left, rowTwo, third, 18).build();
-        addPaint(hud, left, rowTwo, third, 18, false, false);
-
-        ButtonWidget mods = ButtonWidget.builder(Text.literal("Mods Folder"), b -> {
-            try {
-                java.io.File folder = new java.io.File(MinecraftClient.getInstance().runDirectory, "mods");
-                folder.mkdirs();
-                Util.getOperatingSystem().open(folder.toURI());
-            } catch (Throwable ignored) {
-            }
-        }).dimensions(left + third + GAP, rowTwo, third, 18).build();
-        addPaint(mods, left + third + GAP, rowTwo, third, 18, false, false);
-
-        ButtonWidget close = ButtonWidget.builder(Text.literal("Close"), b -> close())
-                .dimensions(left + (third + GAP) * 2, rowTwo, width - (third + GAP) * 2, 18).build();
-        addPaint(close, left + (third + GAP) * 2, rowTwo, width - (third + GAP) * 2, 18, false, false);
+        String closeLabel = "Close";
+        int closeWidth = this.textRenderer.getWidth(closeLabel) + 22;
+        int closeX = panelLeft + panelWidth - PAD - closeWidth;
+        ButtonWidget close = ButtonWidget.builder(Text.literal(closeLabel), b -> close())
+                .dimensions(closeX, rowY, closeWidth, 18).build();
+        paints.add(new Paint(close, closeX, rowY, closeWidth, 18, true, Kind.FOOTER, closeLabel, null));
+        this.addDrawableChild(close);
     }
 
-    private void addPaint(ButtonWidget widget, int x, int y, int width, int height,
-                          boolean active, boolean alignLeft) {
-        this.addDrawableChild(widget);
-        paints.add(new Paint(widget, x, y, width, height, active, alignLeft));
+    private int footerItem(int x, int y, String label, Runnable action, boolean accent) {
+        int width = this.textRenderer.getWidth(label) + 20;
+        ButtonWidget button = ButtonWidget.builder(Text.literal(label), b -> action.run())
+                .dimensions(x, y, width, 18).build();
+        paints.add(new Paint(button, x, y, width, 18, accent, Kind.FOOTER, label, null));
+        this.addDrawableChild(button);
+        return x + width + 4;
     }
 
-    // ------------------------------------------------------------------ input
+    // ------------------------------------------------------------- interaction
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        if (vertical == 0.0) return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
-
-        int step = (int) Math.round(vertical * 22.0);
-
-        if (inside(mouseX, mouseY, listLeft, rowsTop, listWidth, rowsBottom - rowsTop)
-                && listMaxScroll > 0) {
-            listScroll = clamp(listScroll - step, 0, listMaxScroll);
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (twoPane && FemboyDraw.inside(mouseX, mouseY, listLeft, rowsTop, listWidth, rowsBottom - rowsTop)) {
+            listScroll = clamp(listScroll - (int) Math.round(verticalAmount * 18), 0, listMaxScroll);
             dirty = true;
             return true;
         }
-        if (selected != null
-                && inside(mouseX, mouseY, optionsX, optionsTop, optionsWidth, contentBottom - optionsTop)
-                && optMaxScroll > 0) {
-            optScroll = clamp(optScroll - step, 0, optMaxScroll);
+        if (selected != null && FemboyDraw.inside(mouseX, mouseY, optionsX, optionsTop,
+                optionsWidth, contentBottom - optionsTop)) {
+            optScroll = clamp(optScroll - (int) Math.round(verticalAmount * 16), 0, optMaxScroll);
             dirty = true;
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
-    }
-
-    private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
-        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     private static int clamp(int value, int min, int max) {
@@ -406,7 +413,7 @@ public class FemboyMenuScreen extends Screen {
 
     @Override
     public void close() {
-        FemboySettings.flush();
+        if (dirty) FemboySettings.save();
         MinecraftClient.getInstance().setScreen(parent);
     }
 
@@ -415,157 +422,162 @@ public class FemboyMenuScreen extends Screen {
         return FemboySettings.pauseInMenu;
     }
 
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Vanilla blur only runs once per frame; the menu paints its own dim instead.
-    }
-
     // ------------------------------------------------------------------ render
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        FemboySettings.load(MinecraftClient.getInstance());
-        if (dirty) {
-            dirty = false;
-            this.clearAndInit();
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        int bottom = FemboyTheme.panel();
+        for (int y = 0; y < this.height; y++) {
+            float t = this.height <= 1 ? 0F : (float) y / this.height;
+            ctx.fill(0, y, this.width, y + 1, FemboyTheme.lerp(0xF00A0710, bottom, t * 0.35F));
+        }
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        int footerTop = panelTop + panelHeight - footerHeight;
+
+        FemboyDraw.rounded(ctx, panelLeft, panelTop, panelWidth, panelHeight, 14, 0xF21B1420);
+        FemboyDraw.rounded(ctx, panelLeft + 1, panelTop + 1, panelWidth - 2, panelHeight - 2, 13, 0x1AFFFFFF);
+
+        for (int x = 0; x < panelWidth; x++) {
+            float t = panelWidth <= 1 ? 0F : (float) x / panelWidth;
+            ctx.fill(panelLeft + x, panelTop, panelLeft + x + 1, panelTop + 2,
+                    FemboyTheme.lerp(FemboyTheme.accent(), FemboyTheme.accent2(), t));
         }
 
-        int right = panelLeft + panelWidth;
-        long now = System.currentTimeMillis();
-        float pulse = (float) ((Math.sin(now / 620.0) + 1.0) / 2.0);
+        ctx.fill(panelLeft, panelTop + HEADER, panelLeft + panelWidth, panelTop + HEADER + 1, 0x22FFFFFF);
+        ctx.fill(panelLeft + SIDEBAR, panelTop + HEADER + 1, panelLeft + SIDEBAR + 1, footerTop, 0x18FFFFFF);
+        ctx.fill(panelLeft, footerTop, panelLeft + panelWidth, footerTop + 1, 0x22FFFFFF);
 
-        int bgTop = FemboyTheme.lerp(FemboyTheme.current().panelTop, 0xFF07050A, 0.55F);
-        int bgBottom = FemboyTheme.lerp(FemboyTheme.panel(), 0xFF050409, 0.65F);
-        context.fillGradient(0, 0, this.width, this.height, bgTop, bgBottom);
-        context.fillGradient(0, 0, this.width, 3, FemboyTheme.accent(0xCC), FemboyTheme.accent2(0x22));
-        context.fillGradient(0, this.height - 3, this.width, this.height,
-                FemboyTheme.accent2(0x22), FemboyTheme.accent(0xCC));
+        int dotX = panelLeft + PAD;
+        int titleY = panelTop + 12;
+        ctx.fill(dotX, titleY + 2, dotX + 4, titleY + 6, FemboyTheme.accent());
+        ctx.drawText(this.textRenderer, "femboy", dotX + 10, titleY, FemboyTheme.text(), false);
+        int after = dotX + 10 + this.textRenderer.getWidth("femboy") + 3;
+        ctx.drawText(this.textRenderer, "companion", after, titleY, FemboyTheme.accent(), false);
 
-        FemboyDraw.rounded(context, panelLeft - 1, panelTop - 1, panelWidth + 2, panelHeight + 2,
-                15, FemboyTheme.accent(0x40 + (int) (pulse * 0x40)));
-        FemboyDraw.rounded(context, panelLeft, panelTop, panelWidth, panelHeight, 14,
-                FemboyTheme.panel(0xF6));
-        FemboyDraw.roundedOutline(context, panelLeft, panelTop, panelWidth, panelHeight, 14,
-                FemboyTheme.accent(0x66));
+        String themeName = FemboyTheme.currentName().toLowerCase(Locale.ROOT);
+        int chipW = this.textRenderer.getWidth(themeName) + 14;
+        int chipX = panelLeft + panelWidth - PAD - chipW;
+        FemboyDraw.rounded(ctx, chipX, titleY - 3, chipW, 15, 5, FemboyTheme.accent(0x26));
+        ctx.drawText(this.textRenderer, themeName, chipX + 7, titleY, FemboyTheme.accent(), false);
 
-        FemboyDraw.roundedGradient(context, panelLeft, panelTop, panelWidth, HEADER, 14,
-                FemboyTheme.current().panelTop, FemboyTheme.panel(0xF6));
-        context.fill(panelLeft + 14, panelTop + HEADER - 1, right - 14, panelTop + HEADER,
-                FemboyTheme.accent(0x99));
-        int shimmerWidth = 60;
-        int shimmerX = panelLeft + 14 + (int) ((panelWidth - 28 - shimmerWidth) * pulse);
-        context.fillGradient(shimmerX, panelTop + HEADER - 1, shimmerX + shimmerWidth,
-                panelTop + HEADER, FemboyTheme.accent(0x00), FemboyTheme.accent2(0xFF));
-
-        this.label(context, "\u00A7d\u00A7lFemboy Client",
-                panelLeft + 14, panelTop + 8, FemboyTheme.text());
-
-        String subtitle = "\u00A77v" + FemboySettings.VERSION + "  \u00A78|  \u00A77"
-                + FemboyTheme.currentName() + " theme  \u00A78|  \u00A77Right Shift menu"
-                + "  \u00A78|  \u00A77C zoom";
-        this.label(context, subtitle, panelLeft + 14, panelTop + 24,
-                FemboyTheme.muted());
-
-        drawHearts(context, right - 62, panelTop + 10, now);
-
-        FemboyDraw.rounded(context, panelLeft + 4, contentTop - 6, SIDEBAR,
-                contentBottom - contentTop + 8, 10,
-                FemboyTheme.withAlpha(FemboyTheme.current().panelTop, 0x55));
-
-        if (twoPane) {
-            panelBase(context, listLeft, rowsTop, listWidth, rowsBottom - rowsTop);
-            panelBase(context, optionsX, rowsTop, optionsWidth, rowsBottom - rowsTop);
-        } else if (selected == null) {
-            panelBase(context, listLeft, rowsTop, listWidth, rowsBottom - rowsTop);
-        } else {
-            panelBase(context, optionsX, rowsTop, optionsWidth, rowsBottom - rowsTop);
+        if (twoPane && selected == null) {
+            FemboyDraw.rounded(ctx, optionsX - 4, rowsTop - 4, optionsWidth + 8, contentBottom - rowsTop,
+                    10, 0x10000000);
         }
 
+        super.render(ctx, mouseX, mouseY, delta);
+
+        for (Paint paint : paints) renderPaint(ctx, paint);
+        for (Box box : boxes) {
+            FemboyDraw.rounded(ctx, box.x, box.y, box.width, box.height, 6, box.fill);
+            if ((box.outline >>> 24) != 0) {
+                FemboyDraw.rounded(ctx, box.x, box.y, box.width, 1, 0, box.outline);
+            }
+        }
         for (Label label : labels) {
-            this.label(context, label.text, label.x, label.y, label.color);
-        }
-
-        super.render(context, mouseX, mouseY, delta);
-
-        for (Paint paint : paints) {
-            drawPaint(context, paint);
-        }
-
-        if (twoPane || selected == null) {
-            drawScrollbar(context, listLeft + listWidth - 3, rowsTop, rowsBottom - rowsTop,
-                    listScroll, listMaxScroll);
-        }
-        if (selected != null) {
-            drawScrollbar(context, optionsX + optionsWidth - 3, optionsTop,
-                    contentBottom - optionsTop, optScroll, optMaxScroll);
+            ctx.drawText(this.textRenderer, label.text, label.x, label.y, label.color, false);
         }
     }
 
-    private void label(DrawContext context, String text, int x, int y, int color) {
-        context.drawText(this.textRenderer, text, x, y, color, false);
-    }
+    private void renderPaint(DrawContext ctx, Paint paint) {
+        int textX = paint.x + 8;
+        int textY = paint.y + (paint.height - 8) / 2;
 
-    private void panelBase(DrawContext context, int x, int y, int width, int height) {
-        FemboyDraw.rounded(context, x, y, width, height, 8, 0x30000000);
-        FemboyDraw.roundedOutline(context, x, y, width, height, 8,
-                FemboyTheme.accent(0x22));
-    }
-
-    private void drawHearts(DrawContext context, int x, int y, long now) {
-        for (int i = 0; i < 3; i++) {
-            float bob = (float) Math.sin(now / 700.0 + i * 1.3) * 3.0F;
-            int color = FemboyTheme.withAlpha(i == 1 ? FemboyTheme.current().accent2
-                    : FemboyTheme.current().accent, 0x88 + i * 0x30);
-            this.label(context, "\u2665", x + i * 14, y + (int) bob, color);
+        switch (paint.kind) {
+            case TAB -> {
+                if (paint.active) {
+                    FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 7,
+                            FemboyTheme.accent(0x24));
+                    ctx.fill(paint.x, paint.y + 5, paint.x + 2, paint.y + paint.height - 5,
+                            FemboyTheme.accent());
+                }
+                ctx.drawText(this.textRenderer, paint.title, textX, textY,
+                        paint.active ? FemboyTheme.text() : FemboyTheme.muted(), false);
+            }
+            case MODULE -> {
+                FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 8, 0x0AFFFFFF);
+                if (paint.active) {
+                    ctx.fill(paint.x, paint.y + 4, paint.x + 2, paint.y + paint.height - 4,
+                            FemboyTheme.accent());
+                }
+                int dotY = paint.y + 9;
+                ctx.fill(paint.x + 9, dotY, paint.x + 14, dotY + 5,
+                        paint.active ? FemboyTheme.accent() : 0xFF4A3B50);
+                ctx.drawText(this.textRenderer, fit(paint.title, paint.width - 52), paint.x + 20,
+                        paint.y + 4, FemboyTheme.text(), false);
+                if (paint.subtitle != null && !paint.subtitle.isBlank()) {
+                    ctx.drawText(this.textRenderer, fit(paint.subtitle, paint.width - 52), paint.x + 20,
+                            paint.y + 14, FemboyTheme.withAlpha(FemboyTheme.muted(), 0xB0), false);
+                }
+                String state = paint.active ? "ON" : "OFF";
+                ctx.drawText(this.textRenderer, state,
+                        paint.x + paint.width - 7 - this.textRenderer.getWidth(state), paint.y + 9,
+                        paint.active ? FemboyTheme.accent() : FemboyTheme.muted(), false);
+            }
+            case CHEVRON -> {
+                if (paint.active) {
+                    FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 6,
+                            FemboyTheme.accent(0x20));
+                }
+                ctx.drawText(this.textRenderer, ">", paint.x + 4,
+                        paint.y + (paint.height - 8) / 2,
+                        paint.active ? FemboyTheme.accent() : FemboyTheme.muted(), false);
+            }
+            case TOGGLE -> {
+                if (paint.active) {
+                    FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 6,
+                            FemboyTheme.accent(0xE0));
+                } else {
+                    FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 6, 0x18FFFFFF);
+                }
+                int color = paint.active ? 0xFF241019 : FemboyTheme.muted();
+                ctx.drawText(this.textRenderer, paint.title,
+                        paint.x + (paint.width - this.textRenderer.getWidth(paint.title)) / 2,
+                        paint.y + (paint.height - 8) / 2, color, false);
+            }
+            case ACTION -> {
+                FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 6,
+                        FemboyTheme.accent(0x3A));
+                ctx.drawText(this.textRenderer, paint.title,
+                        paint.x + (paint.width - this.textRenderer.getWidth(paint.title)) / 2,
+                        paint.y + (paint.height - 8) / 2, FemboyTheme.accent(), false);
+            }
+            case MINUS, PLUS, CHOICE -> {
+                FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 5, 0x18FFFFFF);
+                ctx.drawText(this.textRenderer, paint.title,
+                        paint.x + (paint.width - this.textRenderer.getWidth(paint.title)) / 2,
+                        paint.y + (paint.height - 8) / 2, FemboyTheme.muted(), false);
+            }
+            case FOOTER, BACK -> {
+                if (paint.active) {
+                    FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 6,
+                            FemboyTheme.accent(0xD8));
+                } else {
+                    FemboyDraw.rounded(ctx, paint.x, paint.y, paint.width, paint.height, 6, 0x14FFFFFF);
+                }
+                int color = paint.active ? 0xFF241019 : FemboyTheme.muted();
+                ctx.drawText(this.textRenderer, paint.title,
+                        paint.x + (paint.width - this.textRenderer.getWidth(paint.title)) / 2,
+                        paint.y + (paint.height - 8) / 2, color, false);
+            }
         }
-    }
-
-    private void drawPaint(DrawContext context, Paint paint) {
-        String message = fit(paint.widget.getMessage().getString(), paint.width - 10);
-        boolean hovered = paint.widget.isHovered();
-        int accent = FemboyTheme.current().accent;
-
-        int background;
-        int border;
-        if (paint.active) {
-            background = hovered ? FemboyTheme.lerp(accent, 0xFFFFFFFF, 0.3F) : accent;
-            border = FemboyTheme.withAlpha(0xFFFFFFFF, 0xAA);
-        } else {
-            background = hovered ? FemboyTheme.current().panelTop : FemboyTheme.panel(0xFF);
-            border = hovered ? FemboyTheme.accent(0x99) : FemboyTheme.accent(0x33);
-        }
-
-        FemboyDraw.rounded(context, paint.x, paint.y, paint.width, paint.height, 6, border);
-        FemboyDraw.rounded(context, paint.x + 1, paint.y + 1, paint.width - 2, paint.height - 2,
-                5, background);
-
-        int textColor = paint.active ? 0xFF1A1020 : FemboyTheme.text();
-        int textX = paint.alignLeft
-                ? paint.x + 6
-                : paint.x + (paint.width - this.textRenderer.getWidth(message)) / 2;
-        int textY = paint.y + (paint.height - 8) / 2 + 1;
-        this.label(context, message, textX, textY, textColor);
-    }
-
-    private void drawScrollbar(DrawContext context, int x, int y, int height, int scroll, int max) {
-        if (max <= 0 || height <= 0) return;
-        int thumb = Math.max(16, height * height / (height + max));
-        int travel = height - thumb;
-        int top = y + (int) ((long) travel * scroll / Math.max(1, max));
-        FemboyDraw.rounded(context, x, y, 2, height, 1, FemboyTheme.accent(0x22));
-        FemboyDraw.rounded(context, x, top, 2, thumb, 1, FemboyTheme.accent(0xCC));
     }
 
     private String fit(String value, int width) {
+        if (value == null) return "";
         if (this.textRenderer.getWidth(value) <= width) return value;
         String ellipsis = "...";
         int limit = Math.max(0, width - this.textRenderer.getWidth(ellipsis));
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < value.length(); i++) {
-            String next = out.toString() + value.charAt(i);
+            String next = out + String.valueOf(value.charAt(i));
             if (this.textRenderer.getWidth(next) > limit) break;
             out.append(value.charAt(i));
         }
         return out + ellipsis;
     }
 }
+

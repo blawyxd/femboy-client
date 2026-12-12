@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en" data-theme="femboy">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Femboy Client — soft on the eyes, hard on lag</title>
+  <meta name="description" content="A pastel Minecraft launcher with one-click Fabric, built-in Modrinth mods and modpacks, 16 themes, and an in-game menu that actually looks good. Free for Windows." />
+  <meta name="theme-color" content="#0a0710" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://femboyclient.pages.dev/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Femboy Client" />
+  <meta property="og:title" content="Femboy Client — soft on the eyes, hard on lag" />
+  <meta property="og:description" content="One-click Fabric, Modrinth built in, 16 themes, and an in-game menu worth opening. Free for Windows." />
+  <meta property="og:image" content="https://femboyclient.pages.dev/assets/icon.png" />
+  <meta property="og:image:width" content="256" />
+  <meta property="og:image:height" content="256" />
+  <meta property="og:url" content="https://femboyclient.pages.dev/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Femboy Client" />
+  <meta name="twitter:description" content="A pastel Minecraft launcher with one-click Fabric, Modrinth built in, and 16 themes." />
+  <meta name="twitter:image" content="https://femboyclient.pages.dev/assets/icon.png" />
+
+  <link rel="icon" href="assets/icon.png" sizes="256x256" />
+  <link rel="apple-touch-icon" href="assets/icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="app.js" defer></script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Femboy Client",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "description": "A pastel Minecraft launcher with one-click Fabric, built-in Modrinth mods and modpacks, sixteen themes, and a themed in-game companion menu.",
+      "url": "https://femboyclient.pages.dev/",
+      "downloadUrl": "https://github.com/blawyxd/femboy-client/releases/latest",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="aurora" aria-hidden="true">
+    <span class="aurora-blob blob-a"></span>
+    <span class="aurora-blob blob-b"></span>
+    <span class="aurora-blob blob-c"></span>
+    <span class="aurora-grid"></span>
+    <span class="aurora-noise"></span>
+  </div>
+
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-logo" href="#top" aria-label="Femboy Client home">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.6 14.4 9l5.8.5-4.4 3.8 1.3 5.7L12 16l-5.1 3 1.3-5.7L3.8 9.5 9.6 9 12 3.6Z" fill="currentColor" opacity=".92"/></svg>
+        </span>
+        <span class="logo-text">femboy<span class="logo-dot">.</span></span>
+      </a>
+      <div class="nav-links" id="navmenu">
+        <a href="#features" data-nav>Features</a>
+        <a href="#themes" data-nav>Themes</a>
+        <a href="#inside" data-nav>In-game</a>
+        <a href="#download" data-nav>Download</a>
+        <a href="#faq" data-nav>FAQ</a>
+      </div>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="navmenu" aria-label="Open navigation">
+        <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
+        Menu
+      </button>
+      <a class="btn btn-small nav-cta" href="#download">Get the client</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="hero-inner section-x">
+        <div class="hero-copy">
+          <p class="eyebrow reveal"><span class="eyebrow-dot" aria-hidden="true"></span>Free Windows launcher · <span class="eb-ver">v<span data-version>0.1.27</span></span></p>
+          <h1 class="wordmark reveal">
+            <span>FEMBOY</span>
+            <span class="wordmark-accent">CLIENT</span>
+          </h1>
+          <p class="hero-sub reveal">Soft on the eyes. Hard on lag. One-click Fabric, Modrinth built in, and a menu that finally matches the launcher.</p>
+          <div class="hero-actions reveal">
+            <a class="btn btn-primary" href="#download" data-download>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Download for Windows
+            </a>
+            <a class="btn btn-ghost" href="#features">See what's inside</a>
+          </div>
+          <ul class="hero-meta reveal">
+            <li>Windows 10/11 · x64</li>
+            <li>Java handled for you</li>
+            <li>Signed auto-updates</li>
+          </ul>
+        </div>
+
+        <div class="hero-art reveal">
+          <div class="hero-glow" aria-hidden="true"></div>
+
+          <div class="launcher" id="launcherMock" aria-label="Preview of the Femboy Client launcher">
+            <div class="launcher-bar">
+              <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="launcher-title">femboy client</span>
+              <span class="launcher-ver">v<span data-version>0.1.27</span></span>
+            </div>
+            <div class="launcher-body">
+              <aside class="lm-side">
+                <div class="lm-brand"><span class="lm-logo" aria-hidden="true">✦</span> femboy</div>
+                <nav class="lm-nav" aria-label="Preview navigation">
+                  <span class="on"><i aria-hidden="true">⌂</i>Home</span>
+                  <span><i aria-hidden="true">❀</i>Mods</span>
+                  <span><i aria-hidden="true">◕</i>Skins</span>
+                  <span><i aria-hidden="true">⚙</i>Settings</span>
+                </nav>
+                <div class="lm-account">
+                  <span class="lm-avatar" aria-hidden="true">b</span>
+                  <div><b>blawy</b><small>Microsoft</small></div>
+                  <i class="live-dot" aria-hidden="true"></i>
+                </div>
+              </aside>
+              <div class="lm-main">
+                <div class="lm-head">
+                  <div><h2>welcome back</h2><p>Fabric 1.21.11 · ready when you are</p></div>
+                  <span class="lm-pill">1.21.11</span>
+                </div>
+                <div class="lm-card">
+                  <div class="lm-card-top">
+                    <span class="lm-icon" aria-hidden="true">FC</span>
+                    <div><b>Fabric 1.21.11</b><small>Fabric loader · companion</small></div>
+                    <span class="lm-badge">selected</span>
+                  </div>
+                  <div class="lm-track"><i></i></div>
+                  <button class="lm-launch" type="button" tabindex="-1">Launch <span aria-hidden="true">→</span></button>
+                </div>
+                <div class="lm-row">
+                  <div class="lm-mini"><b>16</b><small>themes</small></div>
+                  <div class="lm-mini"><b>2.1k</b><small>mods</small></div>
+                  <div class="lm-mini"><b>auto</b><small>updates</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats section-x reveal" role="list">
+        <div role="listitem"><b>1-click</b><span>Fabric install</span></div>
+        <div role="listitem"><b>16</b><span>colour themes</span></div>
+        <div role="listitem"><b>Modrinth</b><span>mods &amp; packs</span></div>
+        <div role="listitem"><b>0</b><span>Java setup steps</span></div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section section-x" id="features">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Why this one</p>
+        <h2 class="display">Everything you keep <em>reinstalling</em> for, already here.</h2>
+        <p class="section-lede">No seven-tab setup ritual. Pick a version, hit install, and the launcher handles the boring parts — loader, Fabric API, Java, mods, updates.</p>
+      </div>
+
+      <div class="bento">
+        <article class="card card-wide reveal">
+          <div class="card-head">
+            <span class="card-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.2" opacity=".45"/></svg>
+            </span>
+            <span class="tag">Setup</span>
+          </div>
+          <h3>Fabric in one click</h3>
+          <p>Loader, Fabric API, and the companion mod are installed and version-matched for you. Java is found or downloaded automatically, with a managed runtime that stays out of your way.</p>
+          <div class="mini-flow" aria-hidden="true">
+            <span>pick version</span><i>→</i><span>install</span><i>→</i><span class="ok">play</span>
+          </div>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-head">
+            <span class="card-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="m12 3 2.6 5.7 6.2.6-4.7 4.1 1.4 6.1L12 16.3l-5.5 3.2 1.4-6.1L3.2 9.3l6.2-.6L12 3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="tag">Mods</span>
+          </div>
+          <h3>Modrinth, built in</h3>
+          <p>Search, filter by loader and version, then install with live progress on the card. Downloads are hash-checked before they land in <code>mods/</code>.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-head">
+            <span class="card-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9" stroke="currentColor" stroke-width="1.4"/></svg>
+            </span>
+            <span class="tag">Packs</span>
+          </div>
+          <h3>Modpacks that just work</h3>
+          <p>One click unpacks the pack, applies client overrides, pulls every file, and matches the profile version to what the pack expects.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-head">
+            <span class="card-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="17" height="15" rx="3" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 9.5h17M8 14h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </span>
+            <span class="tag">In-game</span>
+          </div>
+          <h3>A menu worth opening</h3>
+          <p>The in-game menu is themed, scrollable, and fully editable — toggles, sliders, choices, text fields, and actions, with a HUD layout editor that saves.</p>
+          <div class="mini-pills" aria-hidden="true">
+            <span class="on"><i></i>ESP</span>
+            <span class="on"><i></i>HUD</span>
+            <span class="off"><i></i>Pause off</span>
+          </div>
+        </article>
+
+        <article class="card card-tall reveal">
+          <div class="card-head">
+            <span class="card-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.4"/><path d="M12 3.5c2.6 2.4 4 5.3 4 8.5s-1.4 6.1-4 8.5c-2.6-2.4-4-5.3-4-8.5s1.4-6.1 4-8.5Z" stroke="currentColor" stroke-width="1.2" opacity=".6"/></svg>
+            </span>
+            <span class="tag">Themes</span>
+          </div>
+          <h3>Sixteen palettes, one identity</h3>
+          <p>Every gradient you pick in the launcher follows you into Minecraft. Cycle them from the menu footer or set one and forget it.</p>
+          <div class="swatch-row" data-swatches aria-hidden="true"></div>
+        </article>
+
+        <article class="card card-wide reveal">
+          <div class="card-head">
+            <span class="card-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="tag">Updates</span>
+          </div>
+          <h3>Updates without the ritual</h3>
+          <p>The installed build checks quietly in the background and offers a restart when it's ready. No re-downloading old versions, no stale <code>dist/</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Themes -->
+    <section class="section section-x themes-section" id="themes">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Live theme engine</p>
+        <h2 class="display">Pick a mood. The whole site <em>listens.</em></h2>
+        <p class="section-lede">These are the exact palettes shipped in the client. Tap one and this page recolours itself — same accent, same gradient logic, same energy.</p>
+      </div>
+
+      <div class="theme-board reveal">
+        <div class="theme-current">
+          <div class="theme-preview" aria-hidden="true">
+            <div class="tp-bar"><i></i><i></i><i></i></div>
+            <div class="tp-body">
+              <span class="tp-avatar"></span>
+              <div class="tp-lines"><b></b><span></span></div>
+              <span class="tp-btn"></span>
+            </div>
+          </div>
+          <div class="theme-copy">
+            <p class="eyebrow eyebrow-tight">Now playing</p>
+            <h3 data-theme-name>Femboy</h3>
+            <p data-theme-desc>Pastel pink &amp; lilac</p>
+            <div class="theme-chips" data-swatches-live aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="theme-grid" data-theme-grid></div>
+      </div>
+    </section>
+
+    <!-- Inside -->
+    <section class="section section-x inside-section" id="inside">
+      <div class="inside-grid">
+        <div class="inside-copy reveal">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Under the hood</p>
+          <h2 class="display">The part every launcher forgets: <em>inside the game.</em></h2>
+          <p class="section-lede">The companion mod mirrors the launcher's design language and gives you a real control surface, not a wall of vanilla buttons.</p>
+          <ul class="check-list">
+            <li><span aria-hidden="true">✓</span> Themed menu with category sidebar and per-module option panes</li>
+            <li><span aria-hidden="true">✓</span> Toggles, sliders, choices, text fields, and one-shot actions</li>
+            <li><span aria-hidden="true">✓</span> HUD layout editor with saved offsets</li>
+            <li><span aria-hidden="true">✓</span> Pause is a setting, not a default — the world keeps running</li>
+            <li><span aria-hidden="true">✓</span> Shadowless HUD text, themed colours, zero vanilla plates</li>
+          </ul>
+          <a class="btn btn-ghost" href="#download">Try it in-game</a>
+        </div>
+
+        <div class="menu-mock reveal" aria-label="Preview of the in-game menu">
+          <div class="mm-glow" aria-hidden="true"></div>
+          <div class="mm-window">
+            <div class="mm-top">
+              <span class="mm-title">femboy <em>companion</em></span>
+              <span class="mm-theme">femboy</span>
+            </div>
+            <div class="mm-body">
+              <aside class="mm-side" aria-hidden="true">
+                <span class="on">Combat</span>
+                <span>Movement</span>
+                <span>Render</span>
+                <span>HUD</span>
+                <span>World</span>
+              </aside>
+              <div class="mm-list" aria-hidden="true">
+                <div class="mm-row"><span class="mm-dot"></span><div><b>FPS Boost</b><small>render tweaks</small></div><span class="mm-state on">ON</span><span class="mm-more">›</span></div>
+                <div class="mm-row"><span class="mm-dot"></span><div><b>Keystrokes</b><small>input overlay</small></div><span class="mm-state on">ON</span><span class="mm-more">›</span></div>
+                <div class="mm-row"><span class="mm-dot"></span><div><b>Coordinates</b><small>position readout</small></div><span class="mm-state on">ON</span><span class="mm-more">›</span></div>
+                <div class="mm-row"><span class="mm-dot off"></span><div><b>Freelook</b><small>orbit camera</small></div><span class="mm-state">OFF</span><span class="mm-more">›</span></div>
+                <div class="mm-row"><span class="mm-dot off"></span><div><b>Waypoints</b><small>saved places</small></div><span class="mm-state">OFF</span><span class="mm-more">›</span></div>
+              </div>
+              <div class="mm-pane" aria-hidden="true">
+                <p class="mm-label">HUD</p>
+                <div class="mm-slider"><span></span></div>
+                <div class="mm-opts"><b>Layout</b><span class="mm-edit">Edit</span></div>
+                <div class="mm-opts"><b>Scale</b><small>100%</small><span class="mm-pill">auto</span></div>
+                <div class="mm-opts"><b>Colour</b><span class="mm-pill">live</span></div>
+              </div>
+            </div>
+            <div class="mm-foot" aria-hidden="true">
+              <span>Theme: femboy</span>
+              <span>Pause: OFF</span>
+              <span>HUD Layout</span>
+              <span class="mm-close">Close</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="section section-x download-section" id="download">
+      <div class="download-shell reveal">
+        <div class="download-head">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Download</p>
+          <h2 class="display">Get in. It's <em>free.</em></h2>
+          <p class="section-lede">Grab the installer for automatic updates, or take the portable build if you'd rather keep it on a stick. Windows 10/11, 64-bit.</p>
+        </div>
+
+        <div class="download-grid">
+          <article class="dl-card dl-primary">
+            <div class="dl-top">
+              <span class="dl-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v11m0 0 4.2-4.2M12 14.5 7.8 10.3M4.5 19.5h15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <div>
+                <h3>Windows installer</h3>
+                <p>Recommended · auto-updates · per-user install</p>
+              </div>
+            </div>
+            <div class="dl-meta">
+              <span data-dl-version>v0.1.27</span>
+              <span data-dl-size>loading…</span>
+              <span>.exe</span>
+            </div>
+            <a class="btn btn-primary btn-full" href="https://github.com/blawyxd/femboy-client/releases/latest" data-dl-installer>Download installer</a>
+          </article>
+
+          <article class="dl-card">
+            <div class="dl-top">
+              <span class="dl-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="6" width="17" height="12" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </span>
+              <div>
+                <h3>Portable build</h3>
+                <p>No install · bring your own folder · manual updates</p>
+              </div>
+            </div>
+            <div class="dl-meta">
+              <span data-dl-version>v0.1.27</span>
+              <span data-dl-size>loading…</span>
+              <span>.exe</span>
+            </div>
+            <a class="btn btn-ghost btn-full" href="https://github.com/blawyxd/femboy-client/releases/latest" data-dl-portable>Download portable</a>
+          </article>
+        </div>
+
+        <div class="download-foot">
+          <span>Every release ships the installer, portable build and update manifest on GitHub.</span>
+          <a href="https://github.com/blawyxd/femboy-client/releases" target="_blank" rel="noreferrer noopener">Browse releases <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section-x faq-section" id="faq">
+      <div class="faq-grid">
+        <div class="section-head reveal">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Questions</p>
+          <h2 class="display">The short <em>answers.</em></h2>
+          <p class="section-lede">Still stuck? Open an issue on GitHub and describe what broke.</p>
+          <a class="btn btn-ghost btn-small" href="https://github.com/blawyxd/femboy-client/issues" target="_blank" rel="noreferrer noopener">Open an issue</a>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary>Is it actually free?</summary>
+            <p>Yes. No account, no key, no upsell. The client is open source on GitHub.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need to install Java first?</summary>
+            <p>No. The launcher looks for a compatible runtime and downloads a managed one if it can't find a good match. You can still point it at your own Java in Settings.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Which Minecraft versions work?</summary>
+            <p>The bundled companion mod is built for Fabric 1.21.11, and the launcher can create vanilla, Fabric, Forge, NeoForge, and Quilt instances across the versions it lists. Some mod features are version-specific.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use my Microsoft account?</summary>
+            <p>Yes. Sign-in goes through Microsoft's device flow. Tokens stay on your machine, refresh silently, and are never exposed to the launcher's web UI.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Does it work on macOS or Linux?</summary>
+            <p>The released builds are Windows-only right now. The code paths for other platforms exist, but they aren't packaged or tested yet.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do updates work?</summary>
+            <p>The installed build checks in the background, downloads in the background, and offers a restart when it's ready. Portable builds don't auto-update — grab the new file yourself.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is this affiliated with Mojang?</summary>
+            <p>No. It's an unofficial launcher. Minecraft is a trademark of Mojang Studios and Microsoft.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer section-x">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="nav-logo" href="#top">
+          <span class="logo-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.6 14.4 9l5.8.5-4.4 3.8 1.3 5.7L12 16l-5.1 3 1.3-5.7L3.8 9.5 9.6 9 12 3.6Z" fill="currentColor" opacity=".92"/></svg>
+          </span>
+          <span class="logo-text">femboy<span class="logo-dot">.</span></span>
+        </a>
+        <p>A pastel launcher with sharp edges where it counts.</p>
+      </div>
+      <div class="footer-col">
+        <p class="footer-heading">Client</p>
+        <a href="#features">Features</a>
+        <a href="#themes">Themes</a>
+        <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div class="footer-col">
+        <p class="footer-heading">Elsewhere</p>
+        <a href="https://github.com/blawyxd/femboy-client" target="_blank" rel="noreferrer noopener">GitHub</a>
+        <a href="https://github.com/blawyxd/femboy-client/releases" target="_blank" rel="noreferrer noopener">Releases</a>
+        <a href="https://github.com/blawyxd/femboy-client/issues" target="_blank" rel="noreferrer noopener">Issues</a>
+      </div>
+      <div class="footer-col footer-col-wide">
+        <p class="footer-heading">Note</p>
+        <p class="footer-note">Unofficial project. Not affiliated with Mojang Studios or Microsoft. Built with too much pink and an unreasonable amount of attention to spacing.</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> Femboy Client</span>
+      <span class="footer-made">soft outside · fast inside</span>
+    </div>
+  </footer>
+</body>
+</html>
