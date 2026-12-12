@@ -10,3 +10,5 @@ src/renderer/assets/*.psd
 companion-mod/.gradle/
 companion-mod/build/
 
+
+site/_preview/
