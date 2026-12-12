@@ -4,7 +4,7 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 
 ## Release state
 
-- Last published build before this pass: `v0.1.26`
+- Latest published build: `v0.1.27`
 - Companion jar: `companion-mod/build/libs/femboy-companion-mc1.21.11.jar` (Fabric 1.21.11)
 - Companion version: `0.5.1`
 
