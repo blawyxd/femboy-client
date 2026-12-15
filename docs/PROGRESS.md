@@ -11,6 +11,7 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 - Verified with the in-app browser: Lighthouse 100 accessibility / 100 best practices / 100 SEO, no console errors, checked at 390 / 768 / 1000 / 1366 px.
 - Polish pass: pointer-reactive 3D tilt, number pop-in, shimmer wordmark, spring toast with hover pause, theme snapshot applied before first paint, press feedback, smooth FAQ `::details-content` height, animated mobile nav, spring easing.
 - Live at `https://femboyclient.uatimuu.workers.dev` on the latest Cloudflare Pages (now part of Cloudflare Workers). Future deploys: `npm run deploy`.
+- v0.1.30 site assets uploaded successfully, but activation is blocked by Cloudflare API 500 `[code: 10013]` on `/workers/scripts/femboyclient/deployments` while Sites and Services is degraded. Live site still shows v0.1.29; rerun `npm run deploy` after Cloudflare recovers.
 
 ### Companion menu — `FemboyMenuScreen` (0.5.2)
 - Rebuilt to match the website preview: gradient panel + accent hairline, `femboy companion` header with theme chip, 104 px category rail, module rows (status dot, name/description, ON/OFF, chevron), options pane with toggle/slider/choice/text/action, flat footer (Theme, Pause, HUD Layout, Mods, Back, Close).
