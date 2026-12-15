@@ -11,7 +11,9 @@
     "pack": "electron-builder --dir",
     "dist": "node scripts/release.js --build-only",
     "clean:dist": "node scripts/release.js --clean-only",
-    "release": "node scripts/release.js"
+    "release": "node scripts/release.js",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
   "dependencies": {
     "axios": "^1.7.9",
@@ -22,7 +24,8 @@
   },
   "devDependencies": {
     "electron": "^31.3.1",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "wrangler": "^4.173.1"
   },
   "build": {
     "appId": "dev.femboy.client",

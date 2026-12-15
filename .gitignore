@@ -12,3 +12,10 @@ companion-mod/build/
 
 
 site/_preview/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

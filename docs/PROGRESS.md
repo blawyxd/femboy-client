@@ -7,9 +7,10 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 ### Website (Cloudflare Pages) — `site/`
 - Static, no build step: `index.html`, `styles.css`, `app.js`, `assets/`, `404.html`, `_headers`, `robots.txt`, `sitemap.xml`, `wrangler.jsonc`.
 - Shares the launcher's 16 palettes; chips recolour the page live and persist in `localStorage`.
-- Version and download sizes come from the GitHub releases API; all links/values fall back to the latest release on failure.
+- Version and download sizes come from the GitHub releases API; all links/values fall back to the latest release on failure (`v0.1.29`).
 - Verified with the in-app browser: Lighthouse 100 accessibility / 100 best practices / 100 SEO, no console errors, checked at 390 / 768 / 1000 / 1366 px.
-- Deploy: `npx wrangler pages deploy site --project-name femboyclient` (requires `wrangler login` or `CLOUDFLARE_API_TOKEN`). Not yet deployed — auth was expired.
+- Polish pass: pointer-reactive 3D tilt, number pop-in, shimmer wordmark, spring toast with hover pause, theme snapshot applied before first paint, press feedback, smooth FAQ `::details-content` height, animated mobile nav, spring easing.
+- Live at `https://femboyclient.uatimuu.workers.dev` on the latest Cloudflare Pages (now part of Cloudflare Workers). Future deploys: `npm run deploy`.
 
 ### Companion menu — `FemboyMenuScreen` (0.5.1)
 - Rebuilt to match the website preview: gradient panel + accent hairline, `femboy companion` header with theme chip, 104 px category rail, module rows (status dot, name/description, ON/OFF, chevron), options pane with toggle/slider/choice/text/action, flat footer (Theme, Pause, HUD Layout, Mods, Back, Close).
@@ -23,7 +24,7 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 ## Release state
 
 - Latest published build: `v0.1.29`
-- Companion jar: `companion-mod/build/libs/femboy-companion-mc1.21.11.jar` (Fabric 1.21.11)
+- Companion jar: `companion-mod/build/libs/femboy-companion-0.5.1.jar` (Fabric 1.21.11)
 - Companion version: `0.5.1`
 
 ## Fixed in this pass
