@@ -43,15 +43,13 @@ public final class FemboyOptions {
         if (FemboySettings.on("lighting")) {
             save("gamma", String.valueOf(client.options.getGamma().getValue()));
             save("ao", String.valueOf(client.options.getAo().getValue()));
-            int brightness = FemboySettings.optInt("lighting", "gamma");
-            double gamma = brightness <= 50
-                    ? (brightness / 50.0) * 0.5
-                    : 0.5 + ((brightness - 50) / 50.0) * 15.5;
+            int brightness = clamp(FemboySettings.optInt("lighting", "gamma"), 0, 100);
+            double gamma = brightness / 100.0;
             setD(client.options.getGamma(), gamma);
             setB(client.options.getAo(), FemboySettings.optBool("lighting", "ao"));
         } else {
             restoreKey("gamma", () -> setD(client.options.getGamma(),
-                    parseDouble(SAVED.get("gamma"), 0.5)));
+                    clamp(parseDouble(SAVED.get("gamma"), 0.5), 0.0, 1.0)));
             restoreKey("ao", () -> setB(client.options.getAo(),
                     Boolean.parseBoolean(SAVED.getOrDefault("ao", "true"))));
         }
@@ -353,5 +351,13 @@ public final class FemboyOptions {
         } catch (Exception ignored) {
             return fallback;
         }
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 }

@@ -12,8 +12,9 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 - Polish pass: pointer-reactive 3D tilt, number pop-in, shimmer wordmark, spring toast with hover pause, theme snapshot applied before first paint, press feedback, smooth FAQ `::details-content` height, animated mobile nav, spring easing.
 - Live at `https://femboyclient.uatimuu.workers.dev` on the latest Cloudflare Pages (now part of Cloudflare Workers). Future deploys: `npm run deploy`.
 
-### Companion menu — `FemboyMenuScreen` (0.5.1)
+### Companion menu — `FemboyMenuScreen` (0.5.2)
 - Rebuilt to match the website preview: gradient panel + accent hairline, `femboy companion` header with theme chip, 104 px category rail, module rows (status dot, name/description, ON/OFF, chevron), options pane with toggle/slider/choice/text/action, flat footer (Theme, Pause, HUD Layout, Mods, Back, Close).
+- Fixed brightness mapping: the slider now writes Minecraft's `0..1` gamma range instead of `16.0`, which caused per-frame option errors; restore path clamps too.
 - Input stays on invisible `ButtonWidget`s under custom paint; wheel scrolling per column; single-pane fallback below 380 px content width.
 - Footer Pause flips `FemboySettings.pauseInMenu` and saves.
 
@@ -23,9 +24,9 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 
 ## Release state
 
-- Latest published build: `v0.1.29`
-- Companion jar: `companion-mod/build/libs/femboy-companion-0.5.1.jar` (Fabric 1.21.11)
-- Companion version: `0.5.1`
+- Latest published build: `v0.1.30`
+- Companion jar: `companion-mod/build/libs/femboy-companion-0.5.2.jar` (Fabric 1.21.11)
+- Companion version: `0.5.2`
 
 ## Fixed in this pass
 
@@ -85,7 +86,7 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 - `node --check` clean on all main/preload/renderer files.
 - Electron module load harness: config/modrinth/loader/auth/launcher/updater all load.
 - Renderer harness: 4 tabs render, only expected "no handler" errors without main.
-- Companion `gradle build` passes (0.5.1, remapped against 1.21.11).
+- Companion `gradle build` passes (0.5.2, remapped against 1.21.11).
 - Packaged main process starts with no console errors.
 
 ## Remaining / known approximations
