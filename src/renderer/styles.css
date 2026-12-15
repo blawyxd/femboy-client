@@ -1040,3 +1040,13 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 .btn, .nav-btn, .primary-btn, .ghost-btn, .theme-option-name { letter-spacing: -0.01em; }
+
+/* micro-interactions: press feedback, bigger hit areas, scroll margins */
+.btn-primary:active, .btn-secondary:active, .mini-btn:active,
+.nav-btn:active, .theme-option:active, .win-btn:active { scale: 0.97; }
+.btn-primary, .btn-secondary, .mini-btn, .nav-btn, .theme-option, .win-btn {
+  transition: background .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease),
+              transform .16s var(--ease), scale .16s var(--spring, cubic-bezier(.2,1.35,.35,1));
+}
+.nav-btn { min-height: 38px; }
+.tab { scroll-margin-block: 16px; }

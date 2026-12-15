@@ -30,7 +30,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script>document.documentElement.classList.add("js");</script>
+  <script>
+    document.documentElement.classList.add("js");
+    try {
+      const saved = JSON.parse(localStorage.getItem("fc-site-palette") || "null");
+      if (saved && saved.id) {
+        document.documentElement.dataset.theme = saved.id;
+        for (const [key, value] of Object.entries(saved)) {
+          if (key !== "id") document.documentElement.style.setProperty(key, value);
+        }
+      }
+    } catch (_err) { /* first visit: default palette is already in the stylesheet */ }
+  </script>
   <script src="app.js" defer></script>
   <script type="application/ld+json">
     {
@@ -51,6 +62,13 @@
   </script>
 </head>
 <body>
+  <div class="toast" id="site-toast" role="status" aria-live="polite">
+    <span class="toast-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="toast-text">Theme applied</span>
+  </div>
+
   <a class="skip-link" href="#main">Skip to content</a>
 
   <div class="aurora" aria-hidden="true">
@@ -89,7 +107,7 @@
     <section class="hero" id="top">
       <div class="hero-inner section-x">
         <div class="hero-copy">
-          <p class="eyebrow reveal"><span class="eyebrow-dot" aria-hidden="true"></span>Free Windows launcher · <span class="eb-ver">v<span data-version>0.1.27</span></span></p>
+          <p class="eyebrow reveal"><span class="eyebrow-dot" aria-hidden="true"></span>Free Windows launcher · <span class="eb-ver">v<span data-version>0.1.29</span></span></p>
           <h1 class="wordmark reveal">
             <span>FEMBOY</span>
             <span class="wordmark-accent">CLIENT</span>
@@ -116,7 +134,7 @@
             <div class="launcher-bar">
               <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="launcher-title">femboy client</span>
-              <span class="launcher-ver">v<span data-version>0.1.27</span></span>
+              <span class="launcher-ver">v<span data-version>0.1.29</span></span>
             </div>
             <div class="launcher-body">
               <aside class="lm-side">
@@ -360,7 +378,7 @@
               </div>
             </div>
             <div class="dl-meta">
-              <span data-dl-version>v0.1.27</span>
+              <span data-dl-version>v0.1.29</span>
               <span data-dl-size>loading…</span>
               <span>.exe</span>
             </div>
@@ -378,7 +396,7 @@
               </div>
             </div>
             <div class="dl-meta">
-              <span data-dl-version>v0.1.27</span>
+              <span data-dl-version>v0.1.29</span>
               <span data-dl-size>loading…</span>
               <span>.exe</span>
             </div>

@@ -97,11 +97,34 @@
 
     if (persist) {
       try {
+        const keys = [
+          "--accent", "--accent2", "--accent-rgb", "--accent2-rgb", "--bg", "--bg2",
+          "--panel", "--panel-solid", "--panel2", "--on-accent"
+        ];
+        const snapshot = { id: theme.id };
+        keys.forEach((key) => {
+          snapshot[key] = root.style.getPropertyValue(key);
+        });
         localStorage.setItem(STORAGE_KEY, theme.id);
+        localStorage.setItem("fc-site-palette", JSON.stringify(snapshot));
       } catch (_err) {
         /* storage blocked — theme still applies for the session */
       }
     }
+  }
+
+  let toastTimer = null;
+
+  function showToast(message) {
+    const toast = $("#site-toast");
+    if (!toast) return;
+    const text = $(".toast-text", toast);
+    if (text) text.textContent = message;
+    toast.classList.remove("is-open");
+    void toast.offsetWidth;
+    toast.classList.add("is-open");
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove("is-open"), 2400);
   }
 
   function buildThemeGrid() {
@@ -136,7 +159,10 @@
       desc.textContent = theme.desc;
 
       btn.append(dots, name, desc);
-      btn.addEventListener("click", () => applyTheme(theme.id));
+      btn.addEventListener("click", () => {
+        applyTheme(theme.id);
+        showToast(`${theme.name} theme`);
+      });
       frag.appendChild(btn);
     });
 
@@ -180,7 +206,7 @@
   }
 
   async function loadRelease() {
-    const fallbackVersion = "0.1.27";
+    const fallbackVersion = "0.1.29";
     const setText = (sel, value) => {
       if (!value) return;
       $$(sel).forEach((el) => {
@@ -291,6 +317,44 @@
     });
   }
 
+  function initTilt() {
+    const mock = $("#launcherMock");
+    if (!mock || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    mock.addEventListener("pointermove", (event) => {
+      const rect = mock.getBoundingClientRect();
+      const nx = (event.clientX - rect.left) / rect.width - 0.5;
+      const ny = (event.clientY - rect.top) / rect.height - 0.5;
+      mock.style.setProperty("--ry", `${(nx * 9).toFixed(2)}deg`);
+      mock.style.setProperty("--rx", `${(-ny * 7).toFixed(2)}deg`);
+    });
+    mock.addEventListener("pointerleave", () => {
+      mock.style.setProperty("--ry", "-6deg");
+      mock.style.setProperty("--rx", "2deg");
+    });
+  }
+
+  function initNavToggle() {
+    const button = $(".nav-toggle");
+    const menu = $("#navmenu");
+    if (!button || !menu) return;
+
+    const setOpen = (open) => {
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+      menu.classList.toggle("is-open", open);
+    };
+
+    button.addEventListener("click", () => setOpen(button.getAttribute("aria-expanded") !== "true"));
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setOpen(false);
+    });
+  }
+
   function init() {
     buildThemeGrid();
     buildStaticSwatches();
@@ -305,8 +369,18 @@
 
     primeMock();
     initNav();
+    initTilt();
+    initNavToggle();
     initReveal();
     loadRelease();
+
+    const toast = $("#site-toast");
+    if (toast) {
+      toast.addEventListener("mouseenter", () => clearTimeout(toastTimer));
+      toast.addEventListener("mouseleave", () => {
+        toastTimer = window.setTimeout(() => toast.classList.remove("is-open"), 900);
+      });
+    }
 
     const year = $("[data-year]");
     if (year) year.textContent = String(new Date().getFullYear());
