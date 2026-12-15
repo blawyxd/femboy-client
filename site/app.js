@@ -206,7 +206,7 @@
   }
 
   async function loadRelease() {
-    const fallbackVersion = "0.1.30";
+    const fallbackVersion = "0.1.31";
     const setText = (sel, value) => {
       if (!value) return;
       $$(sel).forEach((el) => {

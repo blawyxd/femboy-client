@@ -42,3 +42,14 @@ jar {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
+
+tasks.register('copyVersionedJar', Copy) {
+    dependsOn tasks.named('remapJar')
+    from(layout.buildDirectory.file("libs/${project.archives_base_name}-${project.version}.jar"))
+    into(layout.buildDirectory.dir('libs'))
+    rename { "femboy-companion-mc${project.minecraft_version}.jar" }
+}
+
+tasks.named('build') {
+    finalizedBy tasks.named('copyVersionedJar')
+}

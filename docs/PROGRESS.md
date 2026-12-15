@@ -13,7 +13,7 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 - Live at `https://femboyclient.uatimuu.workers.dev` on the latest Cloudflare Pages (now part of Cloudflare Workers). Future deploys: `npm run deploy`.
 - v0.1.30 site assets uploaded successfully, but activation is blocked by Cloudflare API 500 `[code: 10013]` on `/workers/scripts/femboyclient/deployments` while Sites and Services is degraded. Live site still shows v0.1.29; rerun `npm run deploy` after Cloudflare recovers.
 
-### Companion menu — `FemboyMenuScreen` (0.5.2)
+### Companion menu — `FemboyMenuScreen` (0.5.3)
 - Rebuilt to match the website preview: gradient panel + accent hairline, `femboy companion` header with theme chip, 104 px category rail, module rows (status dot, name/description, ON/OFF, chevron), options pane with toggle/slider/choice/text/action, flat footer (Theme, Pause, HUD Layout, Mods, Back, Close).
 - Fixed brightness mapping: the slider now writes Minecraft's `0..1` gamma range instead of `16.0`, which caused per-frame option errors; restore path clamps too.
 - Input stays on invisible `ButtonWidget`s under custom paint; wheel scrolling per column; single-pane fallback below 380 px content width.
@@ -25,9 +25,9 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 
 ## Release state
 
-- Latest published build: `v0.1.30`
-- Companion jar: `companion-mod/build/libs/femboy-companion-0.5.2.jar` (Fabric 1.21.11)
-- Companion version: `0.5.2`
+- Latest published build: `v0.1.31`
+- Companion jar: `companion-mod/build/libs/femboy-companion-0.5.3.jar` (Fabric 1.21.11)
+- Companion version: `0.5.3`
 
 ## Fixed in this pass
 
@@ -87,7 +87,7 @@ Resumable notes for the launcher + companion-mod overhaul. Newest work on top.
 - `node --check` clean on all main/preload/renderer files.
 - Electron module load harness: config/modrinth/loader/auth/launcher/updater all load.
 - Renderer harness: 4 tabs render, only expected "no handler" errors without main.
-- Companion `gradle build` passes (0.5.2, remapped against 1.21.11).
+- Companion `gradle build` passes (0.5.3, remapped against 1.21.11). Gradle now emits the versioned `femboy-companion-mc1.21.11.jar`, so the launcher no longer syncs a stale build.
 - Packaged main process starts with no console errors.
 
 ## Remaining / known approximations
